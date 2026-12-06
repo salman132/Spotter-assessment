@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: mypy strict
+        run: uv run mypy .
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_HOST: localhost
+      REDIS_URL: redis://:route_planner@localhost:6379/0
+      ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Start PostgreSQL+PostGIS and Redis (same images as local development)
+        run: docker compose up -d --build --wait db redis
+      - run: uv sync
+      - name: Tests with coverage gate
+        run: uv run pytest --cov --cov-report=term --cov-fail-under=80
+      - name: Domain coverage gate (95% branch)
+        run: |
+          if [ -d apps/route_plans/domain ]; then
+            uv run coverage report --include='apps/route_plans/domain/*' --fail-under=95
+          else
+            echo "apps/route_plans/domain does not exist yet"
+          fi
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync
+      - name: Dependency vulnerability audit
+        run: uv run pip-audit

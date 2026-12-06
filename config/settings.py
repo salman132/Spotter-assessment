@@ -1,0 +1,97 @@
+"""Settings for the route planner.
+
+Every value comes from the environment, with safe defaults for local development.
+"""
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+def env_bool(name: str, default: bool) -> bool:
+    return env(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+SERVICE_NAME = "route-planner"
+ENVIRONMENT = env("ENVIRONMENT", "development")
+DEBUG = ENVIRONMENT == "development"
+
+SECRET_KEY = env("DJANGO_SECRET_KEY", "development-only-secret-key-change-me")
+ALLOWED_HOSTS = [host.strip() for host in env("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")]
+
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "apps.core",
+    "apps.fuel_stations",
+    "apps.route_plans",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.middleware.common.CommonMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": []},
+    }
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": env("POSTGRES_HOST", "localhost"),
+        "PORT": env("POSTGRES_PORT", "5432"),
+        "NAME": env("POSTGRES_DB", "route_planner"),
+        "USER": env("POSTGRES_USER", "route_planner"),
+        "PASSWORD": env("POSTGRES_PASSWORD", "route_planner"),
+        "OPTIONS": {
+            "pool": True,
+            "connect_timeout": 3,
+            "options": "-c statement_timeout=2000",
+        },
+    }
+}
+
+REDIS_URL = env("REDIS_URL", "redis://:route_planner@localhost:6379/0")
+
+ORS_API_KEY = env("ORS_API_KEY", "")
+ORS_BASE_URL = env("ORS_BASE_URL", "https://api.heigit.org")
+ORS_PROFILE = env("ORS_PROFILE", "driving-hgv")
+CENSUS_ALLOWED_HOSTS = ("www2.census.gov",)
+
+DEBUG_TRACE_ENABLED = env_bool("DEBUG_TRACE_ENABLED", default=DEBUG)
+RATE_LIMIT_PER_MINUTE = int(env("RATE_LIMIT_PER_MINUTE", "60"))
+
+# Integer versions that are part of cache keys (docs/standards/04-caching.md §4.3).
+ALGORITHM_VERSION = 1
+VEHICLE_CONFIG_VERSION = 1
+GEOCODER_CACHE_VERSION = 1
+ROUTING_CACHE_VERSION = 1
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = False
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2048
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
