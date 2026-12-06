@@ -1,8 +1,22 @@
-from django.urls import URLPattern, URLResolver, re_path
+from django.http import HttpRequest, HttpResponse
+from django.urls import URLPattern, URLResolver, path, re_path
+from django_prometheus import exports
 
+from apps.core import health
 from apps.core.views import not_found
 
+
+def metrics(request: HttpRequest) -> HttpResponse:
+    response: HttpResponse = exports.ExportToDjangoView(request)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 urlpatterns: list[URLPattern | URLResolver] = [
+    path("live", health.live),
+    path("ready", health.ready),
+    path("health", health.health),
+    path("metrics", metrics),
     # Must stay last: every unknown URL gets the JSON error contract, in every environment.
     re_path(r"^.*$", not_found),
 ]
