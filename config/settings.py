@@ -75,6 +75,8 @@ DATABASES = {
 }
 
 REDIS_URL = env("REDIS_URL", "redis://:route_planner@localhost:6379/0")
+# Every Redis key starts with this prefix (04 §1.3); tests use a unique prefix per run.
+CACHE_KEY_PREFIX = env("CACHE_KEY_PREFIX", SERVICE_NAME)
 
 ORS_API_KEY = env("ORS_API_KEY", "")
 ORS_BASE_URL = env("ORS_BASE_URL", "https://api.heigit.org")
