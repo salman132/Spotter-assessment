@@ -125,5 +125,8 @@ LOGGING = {
     "loggers": {
         "route_planner.request": {"level": "INFO"},
         "django.request": {"level": "ERROR"},
+        # httpx logs full request URLs at INFO; geocoding URLs contain place names (01 §6.5).
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
     },
 }
