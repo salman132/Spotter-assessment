@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -214,3 +215,53 @@ def test_httpx_does_not_log_request_urls_at_info() -> None:
     import logging
 
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+class SteppingClock:
+    def __init__(self, step: float) -> None:
+        self.now = 0.0
+        self.step = step
+
+    def __call__(self) -> float:
+        self.now += self.step
+        return self.now
+
+
+@respx.mock
+def test_unexpected_exception_during_half_open_trial_does_not_lock_the_breaker() -> None:
+    now = [0.0]
+    breaker = CircuitBreaker(failure_threshold=1, reset_after_s=30.0, clock=lambda: now[0])
+    breaker.record_failure()
+    now[0] = 31.0
+    respx.post(DIRECTIONS).mock(side_effect=httpx.DecodingError("bad gzip"))
+    with pytest.raises(RoutingProviderUnavailableError):
+        make_routing(breaker=breaker).route(CHICAGO, MILWAUKEE)
+    now[0] = 62.0
+    assert breaker.allow()  # a new trial is possible once the reset period passes again
+
+
+@respx.mock
+def test_decoding_error_maps_to_unavailable() -> None:
+    respx.post(DIRECTIONS).mock(side_effect=httpx.DecodingError("bad gzip"))
+    with pytest.raises(RoutingProviderUnavailableError):
+        make_routing().route(CHICAGO, MILWAUKEE)
+
+
+@respx.mock
+def test_slow_body_past_the_wall_clock_deadline_times_out() -> None:
+    class Drip(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield from (b'{"routes":', b"[]", b"}")
+
+    respx.post(DIRECTIONS).mock(return_value=httpx.Response(200, stream=Drip()))
+    provider = make_routing()
+    provider._clock = SteppingClock(step=4.0)  # each clock read is 4 s later
+    with pytest.raises(RoutingProviderTimeoutError):
+        provider.route(CHICAGO, MILWAUKEE)
+
+
+@respx.mock
+def test_gateway_timeout_from_provider_maps_to_timeout() -> None:
+    respx.post(DIRECTIONS).mock(return_value=httpx.Response(504))
+    with pytest.raises(RoutingProviderTimeoutError):
+        make_routing().route(CHICAGO, MILWAUKEE)

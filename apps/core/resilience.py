@@ -13,6 +13,7 @@ BreakerState = Literal["closed", "open", "half_open"]
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
 BACKOFF_S = 0.2
 BACKOFF_JITTER = 0.2
+MIN_ATTEMPT_S = 0.5  # a retry with less time than this cannot succeed
 
 
 class CircuitBreaker:
@@ -79,22 +80,38 @@ def send_with_one_retry(
     sleep: Callable[[float], None] = time.sleep,
     rng: random.Random | None = None,
 ) -> httpx.Response:
-    """Call `send(remaining_seconds)`; retry once on a connection error or a retryable
-    status, after a jittered backoff, never past the deadline. Timeouts are not retried."""
+    """Call `send(remaining_seconds)` and retry once on a connection error or a retryable
+    status, after a jittered backoff, only if a useful amount of time is left.
+
+    Timeouts are never retried. When the retry is not possible, the last response is
+    returned (or the last connection error re-raised) so the caller sees what happened.
+    """
     started = clock()
     rng = rng or random.Random()  # noqa: S311  # jitter, not cryptography
+
+    def remaining() -> float:
+        return deadline_s - (clock() - started)
+
     for attempt in (1, 2):
-        remaining = deadline_s - (clock() - started)
+        left = remaining()
+        if left <= 0:
+            raise httpx.ReadTimeout("request deadline exceeded")
         try:
-            response = send(remaining)
+            response = send(left)
         except httpx.ConnectError:
-            if attempt == 2:
+            if attempt == 2 or not _can_retry(remaining(), rng, sleep):
                 raise
-        else:
-            if response.status_code not in RETRY_STATUSES or attempt == 2:
-                return response
-        backoff = BACKOFF_S * (1 + rng.uniform(-BACKOFF_JITTER, BACKOFF_JITTER))
-        if deadline_s - (clock() - started) <= backoff:
-            break
-        sleep(backoff)
-    raise httpx.ConnectError("retry budget exhausted before the deadline")
+            continue
+        if response.status_code not in RETRY_STATUSES or attempt == 2:
+            return response
+        if not _can_retry(remaining(), rng, sleep):
+            return response
+    raise AssertionError("unreachable: the loop always returns or raises")
+
+
+def _can_retry(left: float, rng: random.Random, sleep: Callable[[float], None]) -> bool:
+    backoff = BACKOFF_S * (1 + rng.uniform(-BACKOFF_JITTER, BACKOFF_JITTER))
+    if left - backoff < MIN_ATTEMPT_S:
+        return False
+    sleep(backoff)
+    return True
