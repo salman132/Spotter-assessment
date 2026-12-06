@@ -20,6 +20,7 @@ def test_ready_is_200_when_db_and_redis_up(client: Client) -> None:
         "database": "ok",
         "redis": "ok",
         "redis_eviction_policy": "ok",
+        "dataset_version_mirror": "ok",
     }
 
 
