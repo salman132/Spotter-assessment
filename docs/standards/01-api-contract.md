@@ -53,9 +53,8 @@ Every endpoint has exactly one classification, and it is declared in the OpenAPI
 |---|---|---|---|
 | `start` | yes | string, 1–200 characters after trimming. Either `lat,lng` in decimal degrees or a place name in the USA | — |
 | `finish` | yes | same as `start` | — |
-| `start_fuel_gallons` | no | number, `0` ≤ x ≤ tank capacity (`50`), at most 2 decimals | `0` |
+| `start_fuel_gallons` | no | number, `0` ≤ x ≤ tank capacity (`50`), at most 2 decimals | `50` (full tank) |
 | `corridor_miles` | no | number, `1` ≤ x ≤ `25` | `10` |
-| `geometry` | no | `polyline` or `geojson` | `polyline` |
 | `cv` | no | positive integer (cache-version hint, §10.5) | — |
 
 1. **Strict contract** — an unknown parameter returns `422 VALIDATION_FAILED` with error
@@ -221,12 +220,14 @@ Never return `200` for a failure, or `500` for a client mistake.
    SHA-256 of the exact response body bytes, quoted (e.g. `ETag: "93a2dfe81b27..."`).
 2. Because bodies are deterministic (§7.3), the same representation always has the same
    ETag, and a changed representation always has a different one.
-3. The result cache (04 §5) stores the ETag next to the body, so a revalidation can be
+3. The representation cache (04 §5) stores the ETag next to the body, so a revalidation can be
    answered **without recomputing the plan**.
 
 ### 10.3 Last-Modified and X-Resource-Version
 
-- `Last-Modified` — the time the current fuel dataset was imported (HTTP-date).
+- `Last-Modified` — the time this representation was generated (HTTP-date), stored with it
+  in the representation cache. (Amendment 3, 2026-12-07: the dataset import time could
+  produce a wrong `304` after a route or configuration change.)
 - `X-Resource-Version` — the current fuel dataset version, a positive integer that only
   changes when the dataset changes.
 

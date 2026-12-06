@@ -78,9 +78,10 @@ never part of a key.
 `VEHICLE_CONFIG_VERSION` are integer settings, bumped in code review whenever the behaviour
 they represent changes.
 
-## 5. Result cache
+## 5. Representation cache
 
-1. The route-plan entry stores the exact serialized body, its ETag and its Last-Modified,
+1. The route-plan entry stores the exact serialized body, its ETag and its Last-Modified
+   (generation time),
    so a hit is returned without re-serializing and `If-None-Match` is answered without
    recomputing (01 §10.2).
 2. It is keyed from the **normalized request parameters**, so a hit skips geocoding,
@@ -124,13 +125,16 @@ they represent changes.
 
 1. **Version bump over key deletion.** Results depend on the fuel dataset; importing a new
    dataset makes every old result key unreachable by changing `dataset_version`.
-2. The import command calls a service; the service emits the `fuel_dataset_imported`
-   signal after its transaction commits; a listener bumps the version. Views and commands
-   never touch the cache directly.
-3. **Version store:** the authoritative version is an integer row in PostgreSQL, bumped
-   atomically (`UPDATE ... SET version = version + 1 ... RETURNING version`). The listener
-   then writes it to the Redis mirror key (no TTL). Readers use the mirror and fall back to
-   PostgreSQL, repopulating the mirror, when it is missing.
+2. The import command calls a service. **The service bumps the version atomically inside
+   the same transaction that changes the data** (`UPDATE ... SET version = version + 1 ...
+   RETURNING version`), so data and version can never disagree. After the transaction
+   commits it emits the `fuel_dataset_imported` signal; a listener writes the new version to
+   the Redis mirror. Views and commands never touch the cache directly. (Amendment 2,
+   2026-12-07.)
+3. **Version store:** the authoritative version is the integer row in PostgreSQL. The
+   Redis mirror key has no TTL. Readers use the mirror and fall back to PostgreSQL,
+   repopulating the mirror, when it is missing. The mirror is reconciled with PostgreSQL at
+   startup and by `/ready`; a failed mirror write makes the import command exit non-zero.
 4. Invalidation is idempotent and replay-safe; failures are logged at `ERROR` and counted.
 5. **Prohibited:** `KEYS`, `FLUSHDB`, `FLUSHALL`, `CONFIG` from the application, unbounded
    pattern deletes, `SCAN` on a request path. Tests isolate themselves with a unique key
