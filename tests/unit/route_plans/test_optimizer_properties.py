@@ -85,3 +85,60 @@ def test_more_start_fuel_never_costs_more(
     if base is not None:
         assert more is not None
         assert more <= base + 1e-6
+
+
+@st.composite
+def feasible_trips(draw: st.DrawFn) -> tuple[int, list[StationPoint], int]:
+    """Trips that always have a plan: stations no more than one range apart."""
+    gaps = draw(st.lists(st.integers(min_value=1, max_value=RANGE), min_size=3, max_size=30))
+    miles: list[int] = [draw(st.integers(min_value=0, max_value=NEAR))]  # reachable when empty
+    effective = 0  # stations within NEAR count as mile 0, so gaps are measured from here
+    for gap in gaps:
+        mile = effective + gap
+        miles.append(mile)
+        effective = 0 if mile <= NEAR else mile
+    miles.sort()  # only snapped stations (<= NEAR) can be out of order
+    last = miles[-1]  # stations at or after the finish are ignored, so finish after it
+    effective_last = 0 if last <= NEAR else last
+    route_miles = last + draw(st.integers(min_value=1, max_value=RANGE - (last - effective_last)))
+    stations = [StationPoint(float(m), draw(st.integers(2500, 5000)) / 1000) for m in miles]
+    return route_miles, stations, draw(st.integers(min_value=0, max_value=TANK))
+
+
+@settings(max_examples=400, deadline=None)
+@given(feasible_trips())
+def test_greedy_matches_oracle_on_multi_stop_trips(
+    trip: tuple[int, list[StationPoint], int],
+) -> None:
+    route_miles, stations, start_fuel = trip
+    greedy = run(route_miles, stations, start_fuel)
+    oracle = min_cost_dp(
+        route_miles,
+        stations,
+        range_miles=RANGE,
+        mpg=MPG,
+        start_fuel_gallons=start_fuel,
+        near_start_miles=NEAR,
+    )
+    assert oracle is not None
+    assert greedy == pytest.approx(oracle, abs=1e-6)
+
+
+def test_feasible_generator_produces_multi_stop_plans() -> None:
+    from hypothesis import find
+
+    def stops(trip: tuple[int, list[StationPoint], int]) -> int:
+        route_miles, stations, start_fuel = trip
+        return len(
+            optimize_fuel(
+                route_miles,
+                stations,
+                range_miles=RANGE,
+                mpg=MPG,
+                tank_gallons=TANK,
+                start_fuel_gallons=start_fuel,
+                near_start_miles=NEAR,
+            )
+        )
+
+    assert stops(find(feasible_trips(), lambda trip: stops(trip) >= 4)) >= 4
