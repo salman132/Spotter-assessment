@@ -41,15 +41,20 @@ class Timings:
 _timings: ContextVar[Timings | None] = ContextVar("timings", default=None)
 
 
-def start_timings() -> Timings:
+@contextmanager
+def bind_timings() -> Iterator[Timings]:
     timings = Timings()
-    _timings.set(timings)
-    return timings
+    token = _timings.set(timings)
+    try:
+        yield timings
+    finally:
+        _timings.reset(token)
 
 
 def current_timings() -> Timings:
+    """The current request's timings, or a throwaway collector outside a request."""
     timings = _timings.get()
-    return timings if timings is not None else start_timings()
+    return timings if timings is not None else Timings()
 
 
 @contextmanager

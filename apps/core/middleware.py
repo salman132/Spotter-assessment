@@ -11,15 +11,21 @@ import orjson
 from django.conf import settings
 from django.http import HttpRequest, HttpResponseBase
 
-from apps.core.context import current_request_id, current_trace, set_request_id, set_trace
+from apps.core.context import (
+    current_cache_outcome,
+    current_request_id,
+    current_trace,
+    request_context,
+)
+from apps.core.errors import code_for_status
 from apps.core.logging import REQUEST_RECORD_LOGGER
-from apps.core.timing import current_timings, start_timings
+from apps.core.timing import current_timings
 from apps.core.tracing import new_trace_context, parse_traceparent
+from apps.core.views import json_error
 
 GetResponse = Callable[[HttpRequest], HttpResponseBase]
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
-CACHE_OUTCOME_ATTR = "route_planner_cache_outcome"
 CATCH_ALL_ROUTE = "^.*$"
 
 SECURITY_HEADERS = {
@@ -33,7 +39,12 @@ record_logger = logging.getLogger(REQUEST_RECORD_LOGGER)
 
 
 class CorrelationMiddleware:
-    """Accept or create X-Request-ID and trace context; echo them on every response."""
+    """Bind request ID and trace context for one request; echo them on every response.
+
+    It is the outermost application middleware, so it is also the last line of the error
+    contract: any 4xx/5xx that is not already JSON (framework debug pages, bad Host
+    headers, errors raised inside other middleware) is replaced by the error envelope.
+    """
 
     def __init__(self, get_response: GetResponse) -> None:
         self.get_response = get_response
@@ -42,12 +53,10 @@ class CorrelationMiddleware:
         incoming = request.headers.get("X-Request-ID", "")
         request_id = incoming if REQUEST_ID_PATTERN.match(incoming) else str(uuid.uuid4())
         trace = parse_traceparent(request.headers.get("traceparent")) or new_trace_context()
-        set_request_id(request_id)
-        set_trace(trace)
-        start_timings()
-
-        response = self.get_response(request)
-
+        with request_context(request_id, trace):
+            response = self.get_response(request)
+            if response.status_code >= 400 and not _is_json(response):
+                response = json_error(code_for_status(response.status_code), response.status_code)
         response["X-Request-ID"] = request_id
         response["X-Trace-ID"] = trace.trace_id
         response["X-Service"] = settings.SERVICE_NAME
@@ -87,7 +96,7 @@ class RequestRecordMiddleware:
             "upstream": "client",
             "outcome": _outcome(status),
             "error_code": _error_code(response),
-            "cache": getattr(request, CACHE_OUTCOME_ATTR, None),
+            "cache": current_cache_outcome(),
             **timings.as_record_fields(),
         }
         record_logger.info("request", extra={"record": record})
@@ -123,10 +132,12 @@ def _outcome(status: int) -> str:
     return "success"
 
 
+def _is_json(response: HttpResponseBase) -> bool:
+    return response.get("Content-Type", "").startswith("application/json")
+
+
 def _error_code(response: HttpResponseBase) -> str | None:
-    if response.status_code < 400 or not response.get("Content-Type", "").startswith(
-        "application/json"
-    ):
+    if response.status_code < 400 or not _is_json(response):
         return None
     try:
         body = orjson.loads(getattr(response, "content", b""))

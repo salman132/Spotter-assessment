@@ -7,6 +7,7 @@ from typing import Final
 
 
 class ErrorCode(StrEnum):
+    BAD_REQUEST = "BAD_REQUEST"
     VALIDATION_FAILED = "VALIDATION_FAILED"
     LOCATION_NOT_FOUND = "LOCATION_NOT_FOUND"
     LOCATION_OUTSIDE_USA = "LOCATION_OUTSIDE_USA"
@@ -34,6 +35,7 @@ class FieldErrorCode(StrEnum):
 
 
 HTTP_STATUS: Final[Mapping[ErrorCode, int]] = {
+    ErrorCode.BAD_REQUEST: 400,
     ErrorCode.VALIDATION_FAILED: 422,
     ErrorCode.LOCATION_NOT_FOUND: 422,
     ErrorCode.LOCATION_OUTSIDE_USA: 422,
@@ -52,6 +54,7 @@ HTTP_STATUS: Final[Mapping[ErrorCode, int]] = {
 }
 
 DEFAULT_MESSAGES: Final[Mapping[ErrorCode, str]] = {
+    ErrorCode.BAD_REQUEST: "The request could not be processed.",
     ErrorCode.VALIDATION_FAILED: "One or more validation errors occurred.",
     ErrorCode.LOCATION_NOT_FOUND: "The location could not be found.",
     ErrorCode.LOCATION_OUTSIDE_USA: "The location is outside the USA.",
@@ -88,3 +91,19 @@ class DomainError(Exception):
         self.message = message or DEFAULT_MESSAGES[self.code]
         self.errors = tuple(errors)
         super().__init__(self.message)
+
+
+def code_for_status(status: int) -> ErrorCode:
+    """Registered code for a framework-produced error status."""
+    by_status = {
+        400: ErrorCode.BAD_REQUEST,
+        403: ErrorCode.NOT_FOUND,
+        404: ErrorCode.NOT_FOUND,
+        405: ErrorCode.METHOD_NOT_ALLOWED,
+        406: ErrorCode.NOT_ACCEPTABLE,
+        429: ErrorCode.RATE_LIMIT_EXCEEDED,
+        503: ErrorCode.SERVICE_UNAVAILABLE,
+    }
+    if status in by_status:
+        return by_status[status]
+    return ErrorCode.BAD_REQUEST if 400 <= status < 500 else ErrorCode.INTERNAL_ERROR
