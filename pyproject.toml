@@ -42,7 +42,7 @@ extend-exclude = [".superpowers", "docs"]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "S", "DJ", "RUF", "PT", "C4", "RET"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "S311"]
+"tests/**" = ["S101", "S105", "S106", "S311", "E501"]
 "*/migrations/*" = ["RUF012", "E501"]
 "*/models.py" = ["RUF012"]  # Django Meta lists are not shared mutable state
 
