@@ -27,5 +27,9 @@ station carries `location_source` and `location_precision = town`.
 
 ## Evidence
 
-A pre-design measurement matched 95.7% of US stations to Gazetteer towns before handling
-consolidated city names and spacing variants.
+- Pre-design measurement: 95.7% of US stations matched before handling consolidated city
+  names and spacing variants.
+- Final build (`build_station_locations`, 2026-12-07): **6,626 / 6,626 placed** —
+  6,311 Census places, 129 county subdivisions, 186 via the geocoder fallback
+  (135 distinct towns, one call each at 1 request/second, 2 min 19 s). Offline matching
+  alone reaches 97.2%.
