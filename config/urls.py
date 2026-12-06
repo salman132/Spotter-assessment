@@ -3,9 +3,10 @@ from django.urls import URLPattern, URLResolver, path, re_path
 from django_prometheus import exports
 
 from apps.core import health
-from apps.core.views import not_found
+from apps.core.views import allow_methods, not_found
 
 
+@allow_methods("GET", "HEAD")
 def metrics(request: HttpRequest) -> HttpResponse:
     response: HttpResponse = exports.ExportToDjangoView(request)
     response["Cache-Control"] = "no-store"
@@ -21,5 +22,6 @@ urlpatterns: list[URLPattern | URLResolver] = [
     re_path(r"^.*$", not_found),
 ]
 
+handler400 = "apps.core.views.bad_request"
 handler404 = "apps.core.views.not_found"
 handler500 = "apps.core.views.server_error"

@@ -177,6 +177,7 @@ OpenAPI document. The HTTP status and the code are chosen independently.
 
 | Code | HTTP | When |
 |---|---|---|
+| `BAD_REQUEST` | 400 | The request is malformed at the HTTP level (e.g. a disallowed `Host` header) |
 | `VALIDATION_FAILED` | 422 | Missing, malformed, out-of-range or unknown parameters |
 | `LOCATION_NOT_FOUND` | 422 | A place name could not be resolved (`errors[].field` = `start` or `finish`) |
 | `LOCATION_OUTSIDE_USA` | 422 | A resolved location is outside the USA |
@@ -203,7 +204,7 @@ more specific registered code applies (e.g. `LOCATION_NOT_FOUND`).
 
 ## 9. Status codes
 
-Allowed: `200`, `301`, `304`, `404`, `405`, `406`, `422`, `429`, `500`, `502`, `503`, `504`.
+Allowed: `200`, `301`, `304`, `400`, `404`, `405`, `406`, `422`, `429`, `500`, `502`, `503`, `504`.
 Never return `200` for a failure, or `500` for a client mistake.
 
 ## 10. HTTP caching

@@ -10,6 +10,7 @@ from apps.core.context import current_request_id
 from apps.core.envelope import dumps, error_body, success_body
 from apps.core.errors import HTTP_STATUS, ErrorCode
 from apps.core.redis_client import get_redis
+from apps.core.views import allow_methods
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +66,12 @@ def _json(body: dict[str, object], status: int = 200) -> HttpResponse:
     return response
 
 
+@allow_methods("GET", "HEAD")
 def live(request: HttpRequest) -> HttpResponse:
     return _json(success_body("Service is live.", {"status": "live"}, {}, {}))
 
 
+@allow_methods("GET", "HEAD")
 def ready(request: HttpRequest) -> HttpResponse:
     checks = run_checks()
     if all(result == OK for result in checks.values()):
@@ -81,6 +84,7 @@ def ready(request: HttpRequest) -> HttpResponse:
     return _json(body, HTTP_STATUS[code])
 
 
+@allow_methods("GET", "HEAD")
 def health(request: HttpRequest) -> HttpResponse:
     checks = run_checks()
     status = "ok" if all(result == OK for result in checks.values()) else "degraded"

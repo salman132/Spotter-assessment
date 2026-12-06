@@ -3,6 +3,8 @@
 import logging
 from collections.abc import Mapping
 
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.response import Response
@@ -16,6 +18,7 @@ from apps.core.errors import (
     ErrorCode,
     FieldError,
     FieldErrorCode,
+    code_for_status,
 )
 
 logger = logging.getLogger(__name__)
@@ -69,8 +72,12 @@ def api_exception_handler(exc: Exception, context: Mapping[str, object]) -> Resp
         return error_response(exc.code, exc.message, exc.errors)
     if isinstance(exc, exceptions.ValidationError):
         return error_response(ErrorCode.VALIDATION_FAILED, errors=field_errors(exc.detail))
+    if isinstance(exc, Http404 | PermissionDenied):
+        return error_response(ErrorCode.NOT_FOUND)
     for drf_type, code in _DRF_ERRORS.items():
         if isinstance(exc, drf_type):
             return error_response(code)
+    if isinstance(exc, exceptions.APIException):
+        return error_response(code_for_status(exc.status_code))
     logger.exception("Unhandled exception", exc_info=exc)
     return error_response(ErrorCode.INTERNAL_ERROR)
