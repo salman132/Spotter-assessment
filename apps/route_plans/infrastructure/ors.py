@@ -37,8 +37,10 @@ class _OrsClient:
         base_url: str,
         breaker: CircuitBreaker,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._client = client
+        self._clock = clock
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._breaker = breaker
@@ -47,30 +49,60 @@ class _OrsClient:
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         if not self._breaker.allow():
             raise RoutingProviderUnavailableError
-        headers = {"Authorization": self._api_key, "Accept": "application/json"}
-
-        def attempt(remaining_s: float) -> httpx.Response:
-            timeout = httpx.Timeout(
-                connect=min(2.0, remaining_s), read=min(8.0, remaining_s), write=2.0, pool=1.0
-            )
-            return self._client.request(
-                method, self._base_url + path, headers=headers, timeout=timeout, **kwargs
-            )
-
         try:
-            response = send_with_one_retry(attempt, deadline_s=DEADLINE_S, sleep=self._sleep)
+            response = send_with_one_retry(
+                lambda remaining: self._attempt(method, path, remaining, **kwargs),
+                deadline_s=DEADLINE_S,
+                clock=self._clock,
+                sleep=self._sleep,
+            )
         except httpx.TimeoutException as exc:
             self._breaker.record_failure()
             raise RoutingProviderTimeoutError from exc
-        except httpx.TransportError as exc:
+        except httpx.HTTPError as exc:
             self._breaker.record_failure()
             raise RoutingProviderUnavailableError from exc
+        except Exception:
+            self._breaker.record_failure()  # never leave a half-open trial unresolved
+            raise
 
+        if response.status_code == 504:
+            self._breaker.record_failure()
+            raise RoutingProviderTimeoutError
         if response.status_code == 429 or response.status_code >= 500:
             self._breaker.record_failure()
             raise RoutingProviderUnavailableError
         self._breaker.record_success()
         return response
+
+    def _attempt(self, method: str, path: str, remaining_s: float, **kwargs: Any) -> httpx.Response:
+        """One HTTP attempt whose total duration, body included, stays within `remaining_s`."""
+        deadline = self._clock() + remaining_s
+        timeout = httpx.Timeout(
+            connect=min(2.0, remaining_s),
+            read=min(8.0, remaining_s),
+            write=min(2.0, remaining_s),
+            pool=min(1.0, remaining_s),
+        )
+        headers = {"Authorization": self._api_key, "Accept": "application/json"}
+        request = self._client.build_request(
+            method, self._base_url + path, headers=headers, timeout=timeout, **kwargs
+        )
+        response = self._client.send(request, stream=True)
+        try:
+            chunks: list[bytes] = []
+            for chunk in response.iter_bytes():
+                chunks.append(chunk)
+                if self._clock() > deadline:
+                    raise httpx.ReadTimeout("request deadline exceeded", request=request)
+        finally:
+            response.close()
+        return httpx.Response(
+            response.status_code,
+            headers={"content-type": response.headers.get("content-type", "")},
+            content=b"".join(chunks),
+            request=request,
+        )
 
 
 def _json(response: httpx.Response) -> Mapping[str, Any]:
