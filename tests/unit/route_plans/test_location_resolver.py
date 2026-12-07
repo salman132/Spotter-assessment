@@ -56,3 +56,15 @@ def test_reversed_coordinates_are_outside_the_usa() -> None:
         resolver(boundary=FakeBoundary(outside=[reversed_chicago])).resolve(
             "-87.6298,41.87811", "start"
         )
+
+
+@pytest.mark.parametrize(
+    "raw", ["0.00001,-87.6", "40.0,0.00004", "41.878114, -87.629798", "41.8,-87.6", "-0.5,0.1"]
+)
+def test_normalized_coordinates_are_still_recognized_as_coordinates(raw: str) -> None:
+    from apps.route_plans.api.serializers import normalize_location
+    from apps.route_plans.services.location_resolver import parse_coordinates
+
+    normalized = normalize_location(raw)
+    assert "e" not in normalized
+    assert parse_coordinates(normalized) is not None
