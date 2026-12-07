@@ -8,6 +8,8 @@
   var status = document.getElementById("status");
   var replay = document.getElementById("replay");
   var progress = document.getElementById("progress");
+  var fuelLevel = document.getElementById("fuel-level");
+  var fuelBar = document.getElementById("fuel-bar");
   var stepsList = document.getElementById("steps");
   var form = document.getElementById("plan-form");
   form.start.value = params.get("start") || "";
@@ -46,6 +48,7 @@
     if (className) { element.className = className; }
     return element;
   }
+  function gal(value) { return Math.max(0, value).toFixed(2) + " gal"; }
   function money(value) { return "$" + value.toFixed(2); }
   function miles(value) { return value.toLocaleString("en-US", { maximumFractionDigits: 1 }); }
   function hours(value) {
@@ -80,7 +83,7 @@
     var kpis = document.getElementById("kpis");
     [
       ["Distance", miles(data.route.distance_miles) + " mi", false],
-      ["Drive time", hours(data.route.duration_hours), false],
+      ["Est. drive time", hours(data.route.duration_hours), false],
       ["Fuel stops", String(data.summary.stops), false],
       ["Total fuel cost", money(data.summary.total_fuel_cost), true]
     ].forEach(function (kpi) {
@@ -147,11 +150,16 @@
       button.appendChild(text("span", spec.label, "kind"));
       button.appendChild(text("span", spec.name, "name"));
       button.appendChild(text("span", spec.detail, "detail"));
+      var leg = text("span", "", "leg");
+      button.appendChild(leg);
       if (spec.amount) { button.appendChild(text("span", spec.amount, "amount")); }
       item.appendChild(dot);
       item.appendChild(button);
       stepsList.appendChild(item);
-      var step = { kind: spec.kind, mile: spec.mile, cost: spec.cost || 0, marker: marker, item: item };
+      var step = {
+        kind: spec.kind, mile: spec.mile, cost: spec.cost || 0, marker: marker, item: item,
+        arrival: spec.arrival, leaves: spec.leaves, leg: leg
+      };
       button.addEventListener("click", function () { focusStep(step); });
       marker.on("click", function () { focusStep(step); });
       steps.push(step);
@@ -161,6 +169,7 @@
       kind: "start", badge: "A", label: "Start · mile 0", mile: 0,
       latlng: [data.start.lat, data.start.lng], name: data.start.label,
       detail: data.vehicle.start_fuel_gallons + " gal in the tank",
+      arrival: data.vehicle.start_fuel_gallons, leaves: data.vehicle.start_fuel_gallons,
       popup: "Start · " + data.vehicle.start_fuel_gallons + " gal in the tank"
     });
     data.fuel_stops.forEach(function (stop) {
@@ -168,10 +177,12 @@
       var purchase = stop.gallons + " gal × $" + stop.price_per_gallon;
       addStep({
         kind: "stop", badge: String(stop.sequence), mile: stop.mile_marker, cost: stop.cost,
+        arrival: stop.fuel_on_arrival_gallons, leaves: stop.fuel_on_arrival_gallons + stop.gallons,
         label: "Fuel stop " + stop.sequence + " · mile " + miles(stop.mile_marker),
         latlng: [s.lat, s.lng], name: s.name, amount: money(stop.cost),
-        detail: s.city + ", " + s.state + " · " + purchase,
-        popup: s.city + ", " + s.state + " · " + purchase + " = " + money(stop.cost)
+        detail: s.city + ", " + s.state + " · buys " + purchase,
+        popup: s.city + ", " + s.state + " · buys " + purchase + " = " + money(stop.cost) + " · tank " +
+          gal(stop.fuel_on_arrival_gallons) + " → " + gal(stop.fuel_on_arrival_gallons + stop.gallons)
       });
     });
     addStep({
@@ -180,6 +191,35 @@
       detail: "Total fuel cost", amount: money(data.summary.total_fuel_cost),
       popup: "Destination · " + miles(total) + " miles"
     });
+
+    // Fuel check per leg: what the tank holds on leaving, and what the next leg needs.
+    var mpg = data.vehicle.mpg;
+    var tank = data.vehicle.tank_gallons;
+    steps.forEach(function (step, index) {
+      var nextStep = steps[index + 1];
+      if (!nextStep) {
+        var previous = steps[index - 1];
+        step.arrival = previous.leaves - (step.mile - previous.mile) / mpg;
+        step.leaves = step.arrival;
+        step.leg.textContent = "Tank on arrival " + gal(step.arrival);
+        return;
+      }
+      var legMiles = nextStep.mile - step.mile;
+      var needs = legMiles / mpg;
+      var tankLine = step.kind === "stop" ? "Tank " + gal(step.arrival) + " → " + gal(step.leaves) : "Tank " + gal(step.leaves);
+      step.leg.textContent = tankLine + " · next " + miles(legMiles) + " mi needs " + gal(needs);
+      step.leg.classList.toggle("ok", step.leaves + 0.005 >= needs);
+    });
+
+    function fuelAt(mile, reached) {
+      var from = steps[reached];
+      return Math.max(0, from.leaves - (mile - from.mile) / mpg);
+    }
+    function showFuel(gallons) {
+      fuelLevel.textContent = gallons.toFixed(1) + " / " + tank + " gal · " + miles(gallons * mpg) + " mi range";
+      fuelBar.style.width = (gallons / tank * 100).toFixed(2) + "%";
+      fuelBar.parentNode.classList.toggle("low", gallons < tank * 0.15);
+    }
 
     var finalStatus = "Route complete · " + miles(total) + " mi · " + money(data.summary.total_fuel_cost) + " fuel";
     var vehicle = L.marker(path[0], {
@@ -198,7 +238,8 @@
       if (active) { active.item.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" }); }
     }
 
-    function driveTo(mile) {
+    function driveTo(mile, reached) {
+      showFuel(fuelAt(mile, reached));
       var at = pointAt(mile);
       driven.setLatLngs(path.slice(0, at.index + 1).concat([at.point]));
       vehicle.setLatLng(at.point);
@@ -207,7 +248,7 @@
 
     function complete() {
       if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
-      driveTo(total);
+      driveTo(total, steps.length - 1);
       driven.setLatLngs(path);
       vehicle.remove();
       mark(steps.length - 1, null);
@@ -245,7 +286,8 @@
             if (step.kind === "stop") { step.marker.openPopup(); pauseUntil = now + PAUSE_MS; }
             next += 1;
           }
-          driveTo(mile);
+          // While paused at a stop the gauge shows the tank on arrival; it refills when the pause ends.
+          driveTo(mile, now < pauseUntil ? next - 2 : next - 1);
           status.textContent = "Mile " + miles(mile) + " of " + miles(total) + " · " + money(spent) + " fuel";
         }
         if (mile >= total) {

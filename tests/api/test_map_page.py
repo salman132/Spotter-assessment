@@ -80,3 +80,9 @@ def test_map_page_uses_a_side_panel_workspace(client: Client) -> None:
     assert '<aside class="panel"' in html
     for element in ("summary", "kpis", "progress", "steps"):
         assert f'id="{element}"' in html
+
+
+def test_map_page_shows_a_live_fuel_gauge(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert 'id="fuel-level"' in html
+    assert 'id="fuel-bar"' in html
