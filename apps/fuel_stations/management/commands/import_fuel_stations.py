@@ -8,7 +8,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.fuel_stations.import_service import FuelDatasetImportService
+from apps.fuel_stations.import_service import FuelDatasetImportService, ImportRejectedError
 from apps.fuel_stations.repositories import StationImportRepository
 from apps.fuel_stations.version_store import MirrorWriteFailedError
 
@@ -32,10 +32,12 @@ class Command(BaseCommand):
             result = FuelDatasetImportService(StationImportRepository()).run(
                 options["csv"], options["locations"]
             )
+        except ImportRejectedError as exc:
+            raise CommandError(f"Import rejected, nothing changed: {exc}") from exc
         except MirrorWriteFailedError as exc:
             raise CommandError(
-                "Stations were imported, but the Redis dataset version mirror could not be "
-                "written; it will be reconciled by /ready."
+                "The station data is committed, but the Redis dataset version mirror could not "
+                "be written. Re-run this command once Redis is reachable to repair it."
             ) from exc
         state = "imported" if result.changed else "unchanged"
         self.stdout.write(

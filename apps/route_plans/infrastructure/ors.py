@@ -168,6 +168,7 @@ class OrsGeocodingProvider(_OrsClient):
                 point=GeoPoint(lat, lng),
                 label=str(properties.get("label", query)),
                 country_code=str(properties.get("country_a", "")),
+                region_code=str(properties.get("region_a", "")).upper(),
             )
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise RoutingProviderError from exc
@@ -175,5 +176,7 @@ class OrsGeocodingProvider(_OrsClient):
     def locate_town(self, town: str, state: str) -> tuple[float, float] | None:
         result = self.geocode(f"{town}, {state}, USA")
         if result is None or result.country_code != US_COUNTRY_CODE:
+            return None
+        if result.region_code != state.upper():  # a same-named town in another state
             return None
         return (result.point.lat, result.point.lng)

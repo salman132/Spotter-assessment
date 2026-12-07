@@ -202,7 +202,11 @@ def test_locate_town_returns_lat_lng_only_for_us_results() -> None:
                 "features": [
                     {
                         "geometry": {"coordinates": [-96.1, 36.3]},
-                        "properties": {"label": "Big Cabin, OK, USA", "country_a": "USA"},
+                        "properties": {
+                            "label": "Big Cabin, OK, USA",
+                            "country_a": "USA",
+                            "region_a": "OK",
+                        },
                     }
                 ]
             },
@@ -265,3 +269,37 @@ def test_gateway_timeout_from_provider_maps_to_timeout() -> None:
     respx.post(DIRECTIONS).mock(return_value=httpx.Response(504))
     with pytest.raises(RoutingProviderTimeoutError):
         make_routing().route(CHICAGO, MILWAUKEE)
+
+
+def _town_response(region: str, lng: float, lat: float) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "features": [
+                {
+                    "geometry": {"coordinates": [lng, lat]},
+                    "properties": {"label": "Newport", "country_a": "USA", "region_a": region},
+                }
+            ]
+        },
+    )
+
+
+@respx.mock
+def test_locate_town_rejects_a_result_in_another_state() -> None:
+    respx.get(GEOCODE).mock(return_value=_town_response("CA", -123.775, 39.577))
+    assert make_geocoder().locate_town("Newport", "MI") is None
+
+
+@respx.mock
+def test_locate_town_accepts_a_result_in_the_same_state() -> None:
+    respx.get(GEOCODE).mock(return_value=_town_response("MI", -83.31, 41.98))
+    assert make_geocoder().locate_town("Newport", "MI") == (41.98, -83.31)
+
+
+@respx.mock
+def test_geocode_returns_region_code() -> None:
+    respx.get(GEOCODE).mock(return_value=_town_response("MI", -83.31, 41.98))
+    result = make_geocoder().geocode("newport, mi")
+    assert result is not None
+    assert result.region_code == "MI"

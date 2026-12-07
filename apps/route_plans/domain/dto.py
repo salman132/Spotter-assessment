@@ -48,6 +48,7 @@ class GeocodeResult:
     point: GeoPoint
     label: str
     country_code: str
+    region_code: str = ""
 
 
 @dataclass(frozen=True, slots=True)

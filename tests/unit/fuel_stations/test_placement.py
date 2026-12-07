@@ -100,3 +100,51 @@ def test_gazetteer_match_skips_the_fallback() -> None:
 
 def test_without_fallback_unmatched_are_reported() -> None:
     assert place_stations([rec(1, "Ghost", "TX")], {}, None).unmatched_opis_ids == (1,)
+
+
+def test_suffix_stripped_name_beats_an_unstripped_variant(tmp_path: Path) -> None:
+    places = write_gazetteer(
+        tmp_path / "p.txt",
+        [
+            ("IA", "Webster city", 41.0, -94.0),  # "Webster city" → unstripped key WEBSTER CITY
+            ("IA", "Webster City city", 42.47, -93.82),  # the real Webster City
+        ],
+    )
+    gazetteer = load_gazetteer(places, write_gazetteer(tmp_path / "c.txt", []))
+    assert gazetteer[("WEBSTER CITY", "IA")].latitude == 42.47
+
+
+def test_incorporated_place_beats_a_cdp_with_the_same_name(tmp_path: Path) -> None:
+    places = write_gazetteer(
+        tmp_path / "p.txt",
+        [
+            ("IN", "Middlebury CDP", 39.26, -87.12),
+            ("IN", "Middlebury town", 41.67, -85.71),
+        ],
+    )
+    gazetteer = load_gazetteer(places, write_gazetteer(tmp_path / "c.txt", []))
+    assert gazetteer[("MIDDLEBURY", "IN")].latitude == 41.67
+
+
+def test_far_apart_places_of_equal_rank_are_ambiguous_and_left_out(tmp_path: Path) -> None:
+    places = write_gazetteer(
+        tmp_path / "p.txt",
+        [
+            ("IL", "Wilmington village", 39.3, -90.3),
+            ("IL", "Wilmington city", 41.31, -88.15),
+        ],
+    )
+    gazetteer = load_gazetteer(places, write_gazetteer(tmp_path / "c.txt", []))
+    assert ("WILMINGTON", "IL") not in gazetteer
+
+
+def test_nearby_places_of_equal_rank_are_not_ambiguous(tmp_path: Path) -> None:
+    places = write_gazetteer(
+        tmp_path / "p.txt",
+        [
+            ("TX", "Twin city", 30.00, -97.00),
+            ("TX", "Twin town", 30.05, -97.05),
+        ],
+    )
+    gazetteer = load_gazetteer(places, write_gazetteer(tmp_path / "c.txt", []))
+    assert ("TWIN", "TX") in gazetteer

@@ -6,6 +6,7 @@ genuinely end in "City" (Carson City) and must not be stripped.
 """
 
 import csv
+import math
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -25,6 +26,11 @@ _LEGAL_SUFFIX = re.compile(
     re.IGNORECASE,
 )
 _BALANCE = re.compile(r"\s*\(balance\)\s*$", re.IGNORECASE)
+_INCORPORATED = re.compile(
+    r"\s(city|town|village|borough|municipality|city and borough|government)$|\(balance\)$",
+    re.IGNORECASE,
+)
+AMBIGUOUS_SPREAD_MILES = 20.0
 _ABBREVIATIONS = (("SAINT ", "ST "), ("ST. ", "ST "), ("FORT ", "FT "), ("MOUNT ", "MT "))
 
 
@@ -70,18 +76,33 @@ def town_keys(name: str) -> tuple[str, ...]:
     return (normalized, compact) if compact != normalized else (normalized,)
 
 
-def gazetteer_keys(raw_name: str) -> tuple[str, ...]:
-    """Candidate keys for a Census name, most specific first."""
+def ranked_gazetteer_keys(raw_name: str) -> list[tuple[str, int]]:
+    """Candidate keys for a Census name with their rank: 0 suffix-stripped, 1 unstripped,
+    2 first part of a consolidated or hyphenated name."""
     without_balance = _BALANCE.sub("", raw_name).strip()
     candidates = [_LEGAL_SUFFIX.sub("", without_balance).strip(), without_balance]
     if without_balance != raw_name.strip() or "-" in candidates[0]:
         candidates.append(candidates[0].split("-")[0])
-    keys: list[str] = []
-    for candidate in candidates:
+    ranked: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    for rank, candidate in enumerate(candidates):
         for key in town_keys(candidate):
-            if key and key not in keys:
-                keys.append(key)
-    return tuple(keys)
+            if key and key not in seen:
+                seen.add(key)
+                ranked.append((key, rank))
+    return ranked
+
+
+def gazetteer_keys(raw_name: str) -> tuple[str, ...]:
+    """Candidate keys for a Census name, most specific first."""
+    return tuple(key for key, _ in ranked_gazetteer_keys(raw_name))
+
+
+def _miles_apart(a: GazetteerPoint, b: GazetteerPoint) -> float:
+    lat1, lat2 = math.radians(a.latitude), math.radians(b.latitude)
+    d_lat, d_lng = lat2 - lat1, math.radians(b.longitude - a.longitude)
+    h = math.sin(d_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(d_lng / 2) ** 2
+    return 2 * 3958.7613 * math.asin(min(1.0, math.sqrt(h)))
 
 
 def _read_rows(path: Path) -> list[dict[str, str]]:
@@ -96,8 +117,14 @@ def _read_rows(path: Path) -> list[dict[str, str]]:
 def load_gazetteer(
     places: Path, county_subdivisions: Path
 ) -> dict[tuple[str, str], GazetteerPoint]:
-    """Map (town key, state) to a point. Places win over county subdivisions."""
-    gazetteer: dict[tuple[str, str], GazetteerPoint] = {}
+    """Map (town key, state) to a point.
+
+    For each key the best candidate wins by (key rank, place class): an exact suffix-stripped
+    name beats an unstripped variant, and an incorporated place beats a census-designated
+    place, which beats a county subdivision. If the best candidates are more than
+    AMBIGUOUS_SPREAD_MILES apart, the key is ambiguous and left out (the geocoder decides).
+    """
+    best: dict[tuple[str, str], tuple[tuple[int, int], list[GazetteerPoint]]] = {}
     sources: tuple[tuple[Path, LocationSource], ...] = (
         (places, "gazetteer-place"),
         (county_subdivisions, "gazetteer-cousub"),
@@ -105,8 +132,23 @@ def load_gazetteer(
     for path, source in sources:
         for row in _read_rows(path):
             point = GazetteerPoint(float(row["INTPTLAT"]), float(row["INTPTLONG"]), source)
-            for key in gazetteer_keys(row["NAME"]):
-                gazetteer.setdefault((key, row["USPS"]), point)
+            place_class = (
+                2
+                if source == "gazetteer-cousub"
+                else (0 if _INCORPORATED.search(row["NAME"]) else 1)
+            )
+            for key, key_rank in ranked_gazetteer_keys(row["NAME"]):
+                slot = (key, row["USPS"])
+                rank = (key_rank, place_class)
+                current = best.get(slot)
+                if current is None or rank < current[0]:
+                    best[slot] = (rank, [point])
+                elif rank == current[0]:
+                    current[1].append(point)
+    gazetteer: dict[tuple[str, str], GazetteerPoint] = {}
+    for slot, (_, points) in best.items():
+        if all(_miles_apart(points[0], other) <= AMBIGUOUS_SPREAD_MILES for other in points[1:]):
+            gazetteer[slot] = points[0]
     return gazetteer
 
 
