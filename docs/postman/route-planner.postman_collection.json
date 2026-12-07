@@ -1,0 +1,473 @@
+{
+  "info": {
+    "name": "Fuel Route Planner API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Demo collection for GET /api/v1/route-plans/. Set baseUrl (default http://localhost:8000)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "etag",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Plan by coordinates (Chicago → Denver)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            }
+          ]
+        },
+        "description": "One routing call on a cold cache; send again to see X-Cache: HIT."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with the envelope', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.eql(true); });",
+              "pm.test('caching headers', () => { ['ETag','Last-Modified','Cache-Control','X-Resource-Version','X-Cache','X-Request-ID'].forEach(h => pm.response.to.have.header(h)); });",
+              "pm.collectionVariables.set('etag', pm.response.headers.get('ETag'));",
+              "console.log('X-Cache', pm.response.headers.get('X-Cache'), 'Server-Timing', pm.response.headers.get('Server-Timing'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Same request again (cache HIT)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('served from the cache', () => pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Revalidate with If-None-Match (304)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "If-None-Match",
+            "value": "{{etag}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('304 Not Modified, empty body', () => { pm.response.to.have.status(304); pm.expect(pm.response.text()).to.eql(''); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Plan by place names",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=Chicago, IL&finish=Denver, CO",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data; console.log(data.summary.stops + ' stops, $' + data.summary.total_fuel_cost);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Start with an empty tank",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903&start_fuel_gallons=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            },
+            {
+              "key": "start_fuel_gallons",
+              "value": "0"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('buys fuel near the start', () => pm.expect(pm.response.json().data.fuel_stops[0].mile_marker).to.be.below(11));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Validation error (missing start)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?finish=Denver, CO",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 VALIDATION_FAILED', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().errors[0].code).to.eql('REQUIRED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Unknown parameter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903&geometry=geojson",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            },
+            {
+              "key": "geometry",
+              "value": "geojson"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 UNKNOWN_PARAMETER', () => pm.expect(pm.response.json().errors[0].code).to.eql('UNKNOWN_PARAMETER'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Outside the USA (Toronto)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=43.6532,-79.3832&finish=Denver, CO",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "43.6532,-79.3832"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 LOCATION_OUTSIDE_USA', () => pm.expect(pm.response.json().code).to.eql('LOCATION_OUTSIDE_USA'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Unknown place",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=Qwzxqv Nowhere&finish=Denver, CO",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Qwzxqv Nowhere"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 LOCATION_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('LOCATION_NOT_FOUND'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Debug trace (development only)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Debug-Trace",
+            "value": "true"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            }
+          ]
+        },
+        "description": "Adds meta.trace when DEBUG_TRACE_ENABLED=true; ignored otherwise."
+      }
+    },
+    {
+      "name": "11. Readiness",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/ready",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "ready"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('ready', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. OpenAPI contract",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/schema/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "schema"
+          ]
+        },
+        "description": ""
+      }
+    }
+  ]
+}
