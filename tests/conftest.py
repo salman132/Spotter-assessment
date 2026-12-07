@@ -17,6 +17,12 @@ def _test_urls(settings: Any) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _generous_rate_limit(settings: Any) -> None:
+    """The suite sends many requests from one IP; rate-limit tests lower this explicitly."""
+    settings.RATE_LIMIT_PER_MINUTE = 100_000
+
+
+@pytest.fixture(autouse=True)
 def _isolated_redis_namespace(settings: Any) -> Iterator[None]:
     """Each test run writes under its own key prefix; only those keys are removed (04 §9.5)."""
     settings.CACHE_KEY_PREFIX = TEST_KEY_PREFIX

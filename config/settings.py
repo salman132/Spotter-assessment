@@ -39,6 +39,7 @@ MIDDLEWARE = [
     "django_prometheus.middleware.PrometheusBeforeMiddleware",
     "apps.core.middleware.CorrelationMiddleware",
     "apps.core.middleware.RequestRecordMiddleware",
+    "apps.core.ratelimit.RateLimitMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
