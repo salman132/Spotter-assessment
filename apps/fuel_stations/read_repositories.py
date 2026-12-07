@@ -81,3 +81,19 @@ class PostgisBoundaryRepository:
             cursor.execute(COVERS_SQL, {"lat": point.lat, "lng": point.lng})
             row = cursor.fetchone()
         return bool(row and row[0])
+
+
+# One row per (town, state); a mixed-case spelling wins over an all-caps duplicate.
+TOWNS_SQL: Final = """
+SELECT DISTINCT ON (upper(city), state) city, state
+FROM fuel_stations
+ORDER BY upper(city), state, (city = upper(city))
+"""
+
+
+class StationTownRepository:
+    def towns(self) -> list[str]:
+        """Distinct "City, ST" names of the towns that have fuel stations, sorted."""
+        with connection.cursor() as cursor:
+            cursor.execute(TOWNS_SQL)
+            return [f"{city}, {state}" for city, state in cursor.fetchall()]

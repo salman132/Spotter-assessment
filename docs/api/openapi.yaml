@@ -4,6 +4,32 @@ info:
   version: 1.0.0
   description: Plans US truck routes with cost-optimal fuel stops.
 paths:
+  /api/v1/places/:
+    get:
+      operationId: listPlaces
+      description: 'Distinct ''City, ST'' names from the fuel price dataset, sorted;
+        used for search suggestions. Any US place is accepted by route-plans, not
+        only these. Cache classification: cacheable-public; ETag and 304 as for route
+        plans.'
+      summary: Towns that have fuel stations
+      tags:
+      - route-plans
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacesResponse'
+          description: ''
+        '304':
+          description: Not modified (empty body).
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: UNKNOWN_PARAMETER.
+      x-cache-classification: cacheable-public
   /api/v1/route-plans/:
     get:
       operationId: getRoutePlan
@@ -631,6 +657,52 @@ components:
       - dataset_version
       - routing_provider
       - units
+    PlacesDataSchema:
+      type: object
+      properties:
+        places:
+          type: array
+          items:
+            type: string
+          description: '"City, ST" names.'
+      required:
+      - places
+    PlacesLinksSchema:
+      type: object
+      properties:
+        self:
+          type: string
+      required:
+      - self
+    PlacesMetaSchema:
+      type: object
+      properties:
+        count:
+          type: integer
+        dataset_version:
+          type: integer
+      required:
+      - count
+      - dataset_version
+    PlacesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlacesDataSchema'
+        meta:
+          $ref: '#/components/schemas/PlacesMetaSchema'
+        links:
+          $ref: '#/components/schemas/PlacesLinksSchema'
+      required:
+      - data
+      - links
+      - message
+      - meta
+      - success
     ResolvedByEnum:
       enum:
       - coordinates

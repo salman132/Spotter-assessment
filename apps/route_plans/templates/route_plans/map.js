@@ -5,6 +5,22 @@
   var form = document.getElementById("plan-form");
   form.start.value = params.get("start") || "";
   form.finish.value = params.get("finish") || "";
+
+  // Suggest the towns that have fuel stations (any US place is still accepted).
+  fetch("/api/v1/places/", { headers: { Accept: "application/json" } })
+    .then(function (response) { return response.json(); })
+    .then(function (body) {
+      if (!body.success) { return; }
+      var list = document.getElementById("places");
+      var fragment = document.createDocumentFragment();
+      body.data.places.forEach(function (place) {
+        var option = document.createElement("option");
+        option.value = place;
+        fragment.appendChild(option);
+      });
+      list.appendChild(fragment);
+    })
+    .catch(function () { /* suggestions are optional */ });
   if (!params.get("start") || !params.get("finish")) {
     status.textContent = "Enter a start and a finish in the USA (place name or lat,lng).";
     return;
