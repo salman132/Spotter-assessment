@@ -4,6 +4,70 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Demo collection for GET /api/v1/route-plans/. Set baseUrl (default http://localhost:8000)."
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Performance panel for every request: open the response's \"Visualize\" tab.",
+          "const LABELS = { cache: 'Redis cache lookup', geocode: 'Geocoding (ORS)', routing: 'Routing (ORS)', db: 'PostGIS queries', optimize: 'Fuel optimizer' };",
+          "const header = pm.response.headers.get('Server-Timing') || '';",
+          "const timing = {};",
+          "header.split(',').map(s => s.trim()).filter(Boolean).forEach(part => {",
+          "  const [name, ...attrs] = part.split(';').map(s => s.trim());",
+          "  const dur = attrs.find(a => a.startsWith('dur='));",
+          "  timing[name] = (timing[name] || 0) + (dur ? parseFloat(dur.slice(4)) : 0);",
+          "});",
+          "const serverTotal = timing.total || 0;",
+          "const phases = Object.keys(timing).filter(k => k !== 'total').map(k => ({",
+          "  name: LABELS[k] || k,",
+          "  ms: timing[k].toFixed(1),",
+          "  pct: serverTotal ? Math.max(1, timing[k] / serverTotal * 100).toFixed(1) : 0",
+          "}));",
+          "const cache = pm.response.headers.get('X-Cache') || (pm.response.code === 304 ? 'NOT MODIFIED' : '—');",
+          "pm.visualizer.set(`",
+          "<style>",
+          "  body { font: 14px/1.4 -apple-system, \"Segoe UI\", Roboto, sans-serif; color: #0f172a; margin: 16px; }",
+          "  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }",
+          "  .card { flex: 1 1 140px; padding: 12px 14px; border: 1px solid #e3e8ef; border-radius: 10px; background: #f8fafc; }",
+          "  .card small { display: block; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }",
+          "  .card b { font-size: 22px; }",
+          "  .hit { color: #15803d; } .miss { color: #c2410c; }",
+          "  .row { display: grid; grid-template-columns: 170px 1fr 70px; gap: 10px; align-items: center; margin: 6px 0; }",
+          "  .track { height: 12px; background: #eef2f7; border-radius: 6px; overflow: hidden; }",
+          "  .bar { height: 100%; background: #1d4ed8; }",
+          "  .ms { text-align: right; font-variant-numeric: tabular-nums; }",
+          "  h3 { margin: 0 0 8px; font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }",
+          "</style>",
+          "<div class=\"cards\">",
+          "  <div class=\"card\"><small>Status</small><b>{{status}}</b></div>",
+          "  <div class=\"card\"><small>Cache</small><b class=\"{{cacheClass}}\">{{cache}}</b></div>",
+          "  <div class=\"card\"><small>Server time</small><b>{{serverTotal}} ms</b></div>",
+          "  <div class=\"card\"><small>Round trip (Postman)</small><b>{{roundTrip}} ms</b></div>",
+          "  <div class=\"card\"><small>Body</small><b>{{size}}</b></div>",
+          "</div>",
+          "{{#if phases.length}}",
+          "<h3>Where the server time went (Server-Timing)</h3>",
+          "{{#each phases}}",
+          "<div class=\"row\"><span>{{name}}</span><div class=\"track\"><div class=\"bar\" style=\"width: {{pct}}%\"></div></div><span class=\"ms\">{{ms}} ms</span></div>",
+          "{{/each}}",
+          "{{else}}",
+          "<p>No server timing for this response.</p>",
+          "{{/if}}",
+          "`, {",
+          "  status: pm.response.code + ' ' + pm.response.status,",
+          "  cache: cache,",
+          "  cacheClass: cache === 'HIT' || cache === 'NOT MODIFIED' ? 'hit' : (cache === 'MISS' ? 'miss' : ''),",
+          "  serverTotal: serverTotal ? serverTotal.toFixed(1) : '—',",
+          "  roundTrip: pm.response.responseTime,",
+          "  size: pm.response.responseSize ? (pm.response.responseSize / 1024).toFixed(1) + ' KB' : '0 KB',",
+          "  phases: phases",
+          "});"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "baseUrl",
@@ -92,7 +156,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('served from the cache', () => pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'));"
+              "pm.test('served from the cache', () => pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'));",
+              "pm.test('cache HIT is served in under 50 ms', () => { pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'); pm.expect(pm.response.responseTime).to.be.below(50); });"
             ]
           }
         }
@@ -137,7 +202,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('304 Not Modified, empty body', () => { pm.response.to.have.status(304); pm.expect(pm.response.text()).to.eql(''); });"
+              "pm.test('304 Not Modified, empty body', () => { pm.response.to.have.status(304); pm.expect(pm.response.text()).to.eql(''); });",
+              "pm.test('304 is served in under 50 ms', () => { pm.expect(pm.response.responseTime).to.be.below(50); });"
             ]
           }
         }

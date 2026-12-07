@@ -43,7 +43,7 @@ docker compose up --build -d  # PostgreSQL+PostGIS, Redis, the API (migrates and
 - API: <http://localhost:8000/api/v1/route-plans/?start=Chicago,%20IL&finish=Denver,%20CO>
 - Map: <http://localhost:8000/map/?start=Chicago,%20IL&finish=Denver,%20CO> — summary panel, an animated A → B drive that pauses at each fuel stop, and a clickable itinerary (respects reduced-motion)
 - OpenAPI 3.1 contract: <http://localhost:8000/api/v1/schema/> (also [`docs/api/openapi.yaml`](docs/api/openapi.yaml))
-- Postman: import [`docs/postman/route-planner.postman_collection.json`](docs/postman/route-planner.postman_collection.json)
+- Postman: import [`docs/postman/route-planner.postman_collection.json`](docs/postman/route-planner.postman_collection.json) — every response has a **Visualize** tab with status, cache result, server time and a per-phase breakdown from `Server-Timing`
 - Health: `/live`, `/ready`, `/health`; metrics at `/metrics`
 
 **No key yet?** Without `ORS_API_KEY` the stack starts and logs a `core.W001` warning, and
