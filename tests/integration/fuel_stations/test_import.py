@@ -82,21 +82,20 @@ def test_reimport_of_same_files_is_a_no_op(inputs: tuple[Path, Path], announced:
     result = service().run(*inputs)
     assert result.changed is False
     assert result.version == 1
-    assert announced == [1]
+    assert announced == [1, 1]  # re-announced (repairs a stale mirror), version unchanged
 
 
-def test_changed_file_bumps_version_and_removes_missing_stations(
-    inputs: tuple[Path, Path], tmp_path: Path
-) -> None:
-    service().run(*inputs)
-    new_dir = tmp_path / "v2"
-    new_dir.mkdir()
-    changed = write_inputs(
-        new_dir, ["7,A,I-44,Big Cabin,OK,307,2.5"], ["7,36.5376,-95.2294,gazetteer-place"]
-    )
-    result = service().run(*changed)
+def test_changed_file_bumps_version_and_removes_missing_stations(tmp_path: Path) -> None:
+    rows = [f"{i},S{i},I-1,Town,TX,1,3.{i:02d}" for i in range(1, 22)]
+    locations = [f"{i},30.{i:02d},-97.0,gazetteer-place" for i in range(1, 22)]
+    first_dir, second_dir = tmp_path / "v1", tmp_path / "v2"
+    first_dir.mkdir()
+    second_dir.mkdir()
+    service().run(*write_inputs(first_dir, rows, locations))
+    result = service().run(*write_inputs(second_dir, rows[:-1], locations[:-1]))  # 1 of 21 gone
     assert result.version == 2
-    assert list(FuelStation.objects.values_list("opis_id", flat=True)) == [7]
+    assert FuelStation.objects.count() == 20
+    assert not FuelStation.objects.filter(opis_id=21).exists()
 
 
 def test_version_and_data_change_in_one_transaction(
@@ -195,3 +194,73 @@ def test_committed_boundary_file_is_a_valid_multipolygon() -> None:
     )
     assert data["type"] == "MultiPolygon"
     assert len(data["coordinates"]) > 10
+
+
+def test_empty_placement_is_rejected_and_keeps_existing_stations(
+    inputs: tuple[Path, Path], tmp_path: Path
+) -> None:
+    from apps.fuel_stations.import_service import ImportRejectedError
+
+    service().run(*inputs)
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    prices, _ = inputs
+    locations = empty_dir / "locations.csv"
+    locations.write_text(LOC_HEADER + "\n", encoding="utf-8")
+    with pytest.raises(ImportRejectedError):
+        service().run(prices, locations)
+    assert FuelStation.objects.count() == 2
+    assert FuelDataset.objects.get().version == 1
+
+
+def test_large_drop_in_station_count_is_rejected(inputs: tuple[Path, Path], tmp_path: Path) -> None:
+    from apps.fuel_stations.import_service import ImportRejectedError
+
+    service().run(*inputs)
+    prices, _ = inputs
+    locations = tmp_path / "half.csv"
+    locations.write_text(LOC_HEADER + "\n7,36.5376,-95.2294,gazetteer-place\n", encoding="utf-8")
+    with pytest.raises(ImportRejectedError):
+        service().run(prices, locations)
+
+
+def test_unchanged_import_repairs_a_stale_mirror(inputs: tuple[Path, Path]) -> None:
+    store = DatasetVersionStore(DatasetVersionRepository())
+    service().run(*inputs)
+    get_redis().set(store.key, orjson.dumps({"version": 0, "imported_at": None}))
+    service().run(*inputs)  # same files: no data change, but the mirror is reconciled
+    assert store.current().version == 1
+
+
+def test_import_locks_the_dataset_row(inputs: tuple[Path, Path]) -> None:
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as queries:
+        service().run(*inputs)
+    assert any(
+        "FOR UPDATE" in q["sql"] and "fuel_dataset" in q["sql"] for q in queries.captured_queries
+    )
+
+
+def test_mirror_never_moves_backwards() -> None:
+    from apps.route_plans.domain.dto import DatasetVersion
+
+    store = DatasetVersionStore(DatasetVersionRepository())
+    store.mirror(DatasetVersion(5, None))
+    store.mirror(DatasetVersion(4, None))
+    assert store.current().version == 5
+
+
+def test_analyze_runs_even_when_the_mirror_write_fails(
+    inputs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analyzed: list[bool] = []
+    monkeypatch.setattr(StationImportRepository, "analyze", lambda self: analyzed.append(True))
+
+    def broken() -> redis.Redis:
+        raise redis.ConnectionError("down")
+
+    monkeypatch.setattr("apps.fuel_stations.version_store.get_redis", broken)
+    with pytest.raises(MirrorWriteFailedError):
+        service().run(*inputs)
+    assert analyzed == [True]

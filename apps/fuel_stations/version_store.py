@@ -13,6 +13,17 @@ from apps.route_plans.domain.dto import DatasetVersion
 
 logger = logging.getLogger(__name__)
 
+# Write the mirror only if it is missing or older, so a slow importer can never move it back.
+_SET_IF_NEWER = """
+local current = redis.call('GET', KEYS[1])
+if current then
+  local decoded = cjson.decode(current)
+  if tonumber(decoded['version']) >= tonumber(ARGV[2]) then return 0 end
+end
+redis.call('SET', KEYS[1], ARGV[1])
+return 1
+"""
+
 
 class MirrorWriteFailedError(Exception):
     """The Redis mirror of the dataset version could not be written."""
@@ -41,7 +52,9 @@ class DatasetVersionStore:
             logger.warning("Could not repopulate the dataset version mirror")
         return version
 
-    def mirror(self, version: DatasetVersion) -> None:
+    def mirror(self, version: DatasetVersion, *, force: bool = False) -> None:
+        """Write the mirror (no TTL, 04 §6). Monotonic unless `force` (PostgreSQL is the
+        authority, so reconciling from it may also correct a mirror that is ahead)."""
         payload = orjson.dumps(
             {
                 "version": version.version,
@@ -49,15 +62,28 @@ class DatasetVersionStore:
             }
         )
         try:
-            get_redis().set(self.key, payload)  # version store: never expires (04 §6 table)
+            client = get_redis()
+            if force:
+                client.set(self.key, payload)
+            else:
+                client.eval(_SET_IF_NEWER, 1, self.key, payload, version.version)
         except redis.RedisError as exc:
             logger.error("Dataset version mirror write failed: %s", type(exc).__name__)
             raise MirrorWriteFailedError from exc
 
     def reconcile(self) -> DatasetVersion:
         version = self._repository.current()
-        self.mirror(version)
+        mirrored = self._read_mirror()
+        if mirrored is None or mirrored.version != version.version:
+            self.mirror(version, force=True)
         return version
+
+    def _read_mirror(self) -> DatasetVersion | None:
+        try:
+            raw = get_redis().get(self.key)
+        except redis.RedisError as exc:
+            raise MirrorWriteFailedError from exc
+        return _decode(raw) if isinstance(raw, bytes) else None
 
 
 def _decode(raw: bytes) -> DatasetVersion:

@@ -35,8 +35,13 @@ class DatasetVersionRepository:
 
 
 class StationImportRepository:
-    def current_checksum(self) -> str:
-        return FuelDataset.objects.values_list("source_sha256", flat=True).get(pk=1)
+    def lock_dataset(self) -> tuple[str, int]:
+        """Lock the dataset row for the rest of the transaction (serializes imports) and
+        return its checksum and current station count."""
+        dataset = (
+            FuelDataset.objects.select_for_update().only("source_sha256", "station_count").get(pk=1)
+        )
+        return dataset.source_sha256, dataset.station_count
 
     def replace_all(
         self,
@@ -95,6 +100,18 @@ class StationImportRepository:
     def analyze(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute("ANALYZE fuel_stations")
+
+
+class ReferenceDataRepository:
+    def is_loaded(self) -> bool:
+        """True when the US boundary and at least one station are present."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM us_boundary WHERE geom IS NOT NULL) "
+                "AND EXISTS (SELECT 1 FROM fuel_stations)"
+            )
+            row = cursor.fetchone()
+        return bool(row and row[0])
 
 
 class BoundaryWriteRepository:
