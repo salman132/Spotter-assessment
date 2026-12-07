@@ -16,10 +16,13 @@
     <datalist id="places"></datalist>
     <button type="submit">Plan</button>
   </form>
-  <p id="status" role="status"></p>
+  <div class="bar">
+    <p id="status" role="status"></p>
+    <button id="replay" type="button" hidden>▶ Replay</button>
+  </div>
 </header>
 <div id="map"></div>
-<main><ol id="stops"></ol></main>
+<main><ol id="steps" class="stepper" aria-label="Journey"></ol></main>
 <script src="{{ leaflet_js }}" integrity="{{ leaflet_js_sri }}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>{{ script|safe }}</script>
 </body>
