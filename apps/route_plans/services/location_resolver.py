@@ -15,6 +15,69 @@ from apps.route_plans.domain.ports import BoundaryRepository, GeocodingProvider
 COORDINATES: Final = re.compile(r"^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
 COORDINATE_DECIMALS: Final = 5
 US_COUNTRY_CODE: Final = "USA"
+# "City, ST" or "City, ST, USA": the two-letter code the user typed after the place name.
+REGION_SUFFIX: Final = re.compile(r",\s*([a-z]{2})\s*(?:,\s*[a-z .]+)?\s*$", re.IGNORECASE)
+US_STATE_CODES: Final = frozenset(
+    [
+        "AL",
+        "AK",
+        "AZ",
+        "AR",
+        "CA",
+        "CO",
+        "CT",
+        "DE",
+        "DC",
+        "FL",
+        "GA",
+        "HI",
+        "ID",
+        "IL",
+        "IN",
+        "IA",
+        "KS",
+        "KY",
+        "LA",
+        "ME",
+        "MD",
+        "MA",
+        "MI",
+        "MN",
+        "MS",
+        "MO",
+        "MT",
+        "NE",
+        "NV",
+        "NH",
+        "NJ",
+        "NM",
+        "NY",
+        "NC",
+        "ND",
+        "OH",
+        "OK",
+        "OR",
+        "PA",
+        "RI",
+        "SC",
+        "SD",
+        "TN",
+        "TX",
+        "UT",
+        "VT",
+        "VA",
+        "WA",
+        "WV",
+        "WI",
+        "WY",
+    ]
+)
+
+
+def typed_region(query: str) -> str | None:
+    """The upper-cased region code after the place name ("toronto, on" -> "ON"), if any."""
+    match = REGION_SUFFIX.search(query)
+    return match.group(1).upper() if match else None
 
 
 def parse_coordinates(value: str) -> GeoPoint | None:
@@ -43,12 +106,19 @@ class LocationResolver:
                 resolved_by="coordinates",
             )
         else:
+            region = typed_region(query)
+            # The geocoder only searches the USA, so "Toronto, ON" would quietly become
+            # Toronto, OH: reject a non-US region code before calling it.
+            if region is not None and region not in US_STATE_CODES:
+                raise LocationOutsideUsaError(field)
             with timed("geocode"):
                 result = self._geocoder.geocode(query)
             if result is None:
                 raise LocationNotFoundError(field)
             if result.country_code != US_COUNTRY_CODE:
                 raise LocationOutsideUsaError(field)
+            if region is not None and result.region_code and result.region_code != region:
+                raise LocationNotFoundError(field)  # a same-named place in another state
             location = ResolvedLocation(query, result.label, result.point, "geocoder")
         with timed("db"):
             inside = self._boundary.covers(location.point)
