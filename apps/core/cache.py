@@ -71,6 +71,10 @@ class CacheUnavailableError(Exception):
     """Redis could not be used for this operation; the caller serves from the source."""
 
 
+class CacheEntryError(Exception):
+    """Redis answered, but the entry is unusable (wrong type, corrupt); treat it as a miss."""
+
+
 class CacheGuard:
     """Runs Redis operations behind a circuit breaker; failures become CacheUnavailableError
     (04 §8.1: degrade to the source, never fail the request because of the cache)."""
@@ -89,11 +93,20 @@ class CacheGuard:
             raise CacheUnavailableError
         try:
             result = operation(self._client_factory())
-        except redis.RedisError as exc:
+        except (redis.ConnectionError, redis.TimeoutError) as exc:
             self._breaker.record_failure()
             CACHE_EVENTS.labels(family, "bypass").inc()
             logger.warning("Cache %s bypassed: %s", family, type(exc).__name__)
             raise CacheUnavailableError from exc
+        except redis.RedisError as exc:
+            # Redis is healthy; this entry is not (e.g. WRONGTYPE). Do not trip the breaker.
+            self._breaker.record_success()
+            CACHE_EVENTS.labels(family, "error").inc()
+            logger.warning("Cache %s entry unusable: %s", family, type(exc).__name__)
+            raise CacheEntryError from exc
+        except Exception:
+            self._breaker.record_failure()  # never leave a half-open trial unresolved
+            raise
         self._breaker.record_success()
         return result
 
@@ -142,5 +155,14 @@ class SingleFlight:
             value = read()
             if value is not None:
                 return value
+            if not self._lock_held(lock_key):
+                LOCK_EVENTS.labels("released_without_value").inc()
+                return compute()  # the holder failed; do not keep waiting
         LOCK_EVENTS.labels("timeout").inc()
         return compute()  # never fail or block forever because a lock is held (04 §7.3)
+
+    def _lock_held(self, lock_key: str) -> bool:
+        try:
+            return bool(self._guard.run("lock", lambda r: r.exists(lock_key)))
+        except (CacheUnavailableError, CacheEntryError):
+            return False

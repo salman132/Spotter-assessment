@@ -5,6 +5,7 @@ NULL sentinel; every write has a jittered TTL; Redis failures bypass to the sour
 """
 
 import contextlib
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
@@ -15,6 +16,7 @@ from django.conf import settings
 from apps.core.cache import (
     CACHE_EVENTS,
     NULL_SENTINEL,
+    CacheEntryError,
     CacheGuard,
     CacheUnavailableError,
     SingleFlight,
@@ -24,6 +26,9 @@ from apps.core.cache import (
 from apps.route_plans.api.representation import Representation
 from apps.route_plans.domain.dto import GeocodeResult, GeoPoint, Route
 from apps.route_plans.domain.ports import GeocodingProvider, RoutingProvider
+
+logger = logging.getLogger(__name__)
+CORRUPT_VALUE_ERRORS: Final = (orjson.JSONDecodeError, KeyError, ValueError, TypeError)
 
 REFERENCE_TTL_S: Final = 24 * 3600
 REPRESENTATION_TTL_S: Final = 12 * 3600
@@ -52,9 +57,19 @@ class CachingGeocodingProvider:
             raw = self._guard.run(self.family, lambda r: r.get(key))
         except CacheUnavailableError:
             return self._inner.geocode(query)
+        except CacheEntryError:
+            raw = None
         if isinstance(raw, bytes):
-            CACHE_EVENTS.labels(self.family, "hit").inc()
-            return None if raw == NULL_SENTINEL else _decode_geocode(raw)
+            if raw == NULL_SENTINEL:
+                CACHE_EVENTS.labels(self.family, "hit").inc()
+                return None
+            try:
+                decoded = _decode_geocode(raw)
+            except CORRUPT_VALUE_ERRORS:
+                _corrupt(self.family, key)
+            else:
+                CACHE_EVENTS.labels(self.family, "hit").inc()
+                return decoded
         CACHE_EVENTS.labels(self.family, "miss").inc()
         result = self._inner.geocode(query)
         payload, ttl = (
@@ -100,10 +115,19 @@ class CachingRoutingProvider:
         ).value
 
     def _read(self, key: str) -> _Hit[Route | None] | None:
-        raw = self._guard.run(self.family, lambda r: r.get(key))
+        try:
+            raw = self._guard.run(self.family, lambda r: r.get(key))
+        except CacheEntryError:
+            return None
         if not isinstance(raw, bytes):
             return None
-        return _Hit(None if raw == NULL_SENTINEL else _decode_route(raw))
+        if raw == NULL_SENTINEL:
+            return _Hit(None)
+        try:
+            return _Hit(_decode_route(raw))
+        except CORRUPT_VALUE_ERRORS:
+            _corrupt(self.family, key)
+            return None
 
     def _read_quietly(self, key: str) -> _Hit[Route | None] | None:
         try:
@@ -132,17 +156,28 @@ class CachingRepresentationStore:
         self._guard = guard
 
     def get(self, key: str) -> Representation | None:
-        """Raises CacheUnavailableError when Redis cannot be used (the caller bypasses)."""
-        fields = self._guard.run(self.family, lambda r: r.hgetall(key))
-        if not fields:
-            CACHE_EVENTS.labels(self.family, "miss").inc()
+        """None on a miss; raises CacheUnavailableError when Redis cannot be used."""
+        representation = self.peek(key)
+        CACHE_EVENTS.labels(self.family, "hit" if representation else "miss").inc()
+        return representation
+
+    def peek(self, key: str) -> Representation | None:
+        """Like get, without counting a hit or miss (used while waiting on another request)."""
+        try:
+            fields = self._guard.run(self.family, lambda r: r.hgetall(key))
+        except CacheEntryError:
             return None
-        CACHE_EVENTS.labels(self.family, "hit").inc()
-        return Representation(
-            body=_as_bytes(fields[b"body"]),
-            etag=_as_bytes(fields[b"etag"]).decode(),
-            last_modified=datetime.fromisoformat(_as_bytes(fields[b"last_modified"]).decode()),
-        )
+        if not fields:
+            return None
+        try:
+            return Representation(
+                body=_as_bytes(fields[b"body"]),
+                etag=_as_bytes(fields[b"etag"]).decode(),
+                last_modified=datetime.fromisoformat(_as_bytes(fields[b"last_modified"]).decode()),
+            )
+        except CORRUPT_VALUE_ERRORS:
+            _corrupt(self.family, key)
+            return None
 
     def put(self, key: str, value: Representation) -> None:
         mapping = {
@@ -159,6 +194,13 @@ class CachingRepresentationStore:
             pipeline.execute()
 
         self._guard.run(self.family, write)
+
+
+def _corrupt(family: str, key: str) -> None:
+    """A stored value cannot be decoded: count it and serve from the source; the next write
+    overwrites it (the TTL bounds it in any case)."""
+    CACHE_EVENTS.labels(family, "error").inc()
+    logger.warning("Cache %s entry could not be decoded; treating it as a miss", family)
 
 
 def _as_bytes(value: bytes | str) -> bytes:

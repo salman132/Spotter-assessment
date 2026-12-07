@@ -39,8 +39,8 @@ MIDDLEWARE = [
     "django_prometheus.middleware.PrometheusBeforeMiddleware",
     "apps.core.middleware.CorrelationMiddleware",
     "apps.core.middleware.RequestRecordMiddleware",
-    "apps.core.ratelimit.RateLimitMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
+    "apps.core.ratelimit.RateLimitMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django_prometheus.middleware.PrometheusAfterMiddleware",
@@ -92,6 +92,9 @@ ALGORITHM_VERSION = 1
 VEHICLE_CONFIG_VERSION = 1
 GEOCODER_CACHE_VERSION = 1
 ROUTING_CACHE_VERSION = 1
+# Bump whenever the response body format changes, so cached bodies from an older format
+# become unreachable after a deploy (the Redis volume is persistent).
+REPRESENTATION_VERSION = 1
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"

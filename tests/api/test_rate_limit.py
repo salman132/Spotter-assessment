@@ -48,3 +48,14 @@ def test_rate_limiter_fails_closed_when_redis_is_down(
     response = client.get(URL, PARAMS)
     assert response.status_code == 503
     assert response.json()["code"] == "SERVICE_UNAVAILABLE"
+
+
+def test_rate_limited_responses_carry_security_headers(
+    client: Client, wiring: Wiring, settings: Any
+) -> None:
+    settings.RATE_LIMIT_PER_MINUTE = 1
+    client.get(URL, PARAMS)
+    limited = client.get(URL, PARAMS)
+    assert limited.status_code == 429
+    assert limited["X-Content-Type-Options"] == "nosniff"
+    assert limited["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'"

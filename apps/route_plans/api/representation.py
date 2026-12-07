@@ -62,6 +62,10 @@ class RepresentationStore(Protocol):
 
     def put(self, key: str, value: Representation) -> None: ...
 
+    def peek(self, key: str) -> Representation | None:
+        """Like get, but not counted in hit/miss metrics (polling while another computes)."""
+        ...
+
 
 class Coalescer(Protocol):
     """Lets one caller compute a missing representation while concurrent callers wait."""
@@ -90,6 +94,9 @@ class NullRepresentationStore:
     def get(self, key: str) -> Representation | None:
         return None
 
+    def peek(self, key: str) -> Representation | None:
+        return None
+
     def put(self, key: str, value: Representation) -> None:
         return None
 
@@ -99,6 +106,9 @@ class InMemoryRepresentationStore:
         self._items: dict[str, Representation] = {}
 
     def get(self, key: str) -> Representation | None:
+        return self._items.get(key)
+
+    def peek(self, key: str) -> Representation | None:
         return self._items.get(key)
 
     def put(self, key: str, value: Representation) -> None:
@@ -127,6 +137,7 @@ def request_key(query: RoutePlanQuery, dataset_version: int) -> str:
         ("vehicle", str(settings.VEHICLE_CONFIG_VERSION)),
         ("routing", str(settings.ROUTING_CACHE_VERSION)),
         ("geocoder", str(settings.GEOCODER_CACHE_VERSION)),
+        ("representation", str(settings.REPRESENTATION_VERSION)),
     ]
     return cache_key("route-plans", dataset_version, fields)
 
@@ -341,7 +352,7 @@ class RoutePlanRepresentationService:
 
     def _read_quietly(self, key: str) -> Representation | None:
         try:
-            return self._store.get(key)
+            return self._store.peek(key)
         except CacheUnavailableError:
             return None
 
