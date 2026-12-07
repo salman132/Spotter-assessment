@@ -11,8 +11,9 @@
 <header>
   <strong>Fuel Route Planner</strong>
   <form id="plan-form" method="get" action="/map/">
-    <input name="start" placeholder="Start, e.g. Chicago, IL" aria-label="Start">
-    <input name="finish" placeholder="Finish, e.g. Denver, CO" aria-label="Finish">
+    <input name="start" list="places" autocomplete="off" placeholder="Start, e.g. Chicago, IL" aria-label="Start">
+    <input name="finish" list="places" autocomplete="off" placeholder="Finish, e.g. Denver, CO" aria-label="Finish">
+    <datalist id="places"></datalist>
     <button type="submit">Plan</button>
   </form>
   <p id="status" role="status"></p>

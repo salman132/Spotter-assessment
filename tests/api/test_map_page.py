@@ -59,3 +59,10 @@ def test_map_page_sends_its_origin_to_the_tile_server(client: Client) -> None:
     # no-referrer, the map page sends only its origin (never the path or query).
     assert client.get("/map/")["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert client.get("/nope/")["Referrer-Policy"] == "no-referrer"
+
+
+def test_map_inputs_offer_station_town_suggestions(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert '<datalist id="places">' in html
+    assert html.count('list="places"') == 2
+    assert "/api/v1/places/" in html
