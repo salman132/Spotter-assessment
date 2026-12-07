@@ -15,6 +15,3 @@ htmlcov
 data/.cache
 docs
 tests
-CLAUDE.md
-AGENTS.md
-.claude
