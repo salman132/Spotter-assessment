@@ -1,0 +1,465 @@
+openapi: 3.1.0
+info:
+  title: Fuel Route Planner API
+  version: 1.0.0
+  description: Plans US truck routes with cost-optimal fuel stops.
+paths:
+  /api/v1/route-plans/:
+    get:
+      operationId: getRoutePlan
+      description: 'Returns the driving route between two US locations, the cheapest
+        fuel stops for a 500-mile, 10-MPG vehicle (50-gallon tank) and the total fuel
+        cost. Cache classification: cacheable-public. Bodies are deterministic; ETag
+        is a hash of the body; If-None-Match / If-Modified-Since return 304 without
+        recomputing. Rate limited per client IP (RateLimit-* headers).'
+      summary: Plan a route with cost-optimal fuel stops
+      parameters:
+      - in: query
+        name: corridor_miles
+        schema:
+          type: number
+          format: double
+        description: Maximum station distance from the route, 1-25. Default 10.
+      - in: query
+        name: cv
+        schema:
+          type: integer
+        description: Optional positive integer cache-version hint; ignored.
+      - in: query
+        name: finish
+        schema:
+          type: string
+        description: Same format as start.
+        required: true
+      - in: query
+        name: start
+        schema:
+          type: string
+        description: '''lat,lng'' in decimal degrees or a US place name (1-200 chars).'
+        required: true
+      - in: query
+        name: start_fuel_gallons
+        schema:
+          type: number
+          format: double
+        description: Fuel in the tank at departure, 0-50. Default 50 (full).
+      tags:
+      - route-plans
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutePlanResponse'
+          description: ''
+        '304':
+          description: Not modified (empty body).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unknown URL.
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Method not allowed.
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Accept excludes application/json.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: VALIDATION_FAILED, LOCATION_NOT_FOUND, LOCATION_OUTSIDE_USA,
+            SAME_START_AND_FINISH, ROUTE_NOT_FOUND or NO_FUEL_STATION_IN_RANGE.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: RATE_LIMIT_EXCEEDED (Retry-After header).
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: INTERNAL_ERROR.
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ROUTING_PROVIDER_ERROR.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ROUTING_PROVIDER_UNAVAILABLE or SERVICE_UNAVAILABLE.
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ROUTING_PROVIDER_TIMEOUT.
+      x-cache-classification: cacheable-public
+components:
+  schemas:
+    ErrorCodeEnum:
+      enum:
+      - BAD_REQUEST
+      - VALIDATION_FAILED
+      - LOCATION_NOT_FOUND
+      - LOCATION_OUTSIDE_USA
+      - SAME_START_AND_FINISH
+      - ROUTE_NOT_FOUND
+      - NO_FUEL_STATION_IN_RANGE
+      - NOT_FOUND
+      - METHOD_NOT_ALLOWED
+      - NOT_ACCEPTABLE
+      - RATE_LIMIT_EXCEEDED
+      - ROUTING_PROVIDER_ERROR
+      - ROUTING_PROVIDER_UNAVAILABLE
+      - SERVICE_UNAVAILABLE
+      - ROUTING_PROVIDER_TIMEOUT
+      - INTERNAL_ERROR
+      type: string
+      description: |-
+        * `BAD_REQUEST` - BAD_REQUEST
+        * `VALIDATION_FAILED` - VALIDATION_FAILED
+        * `LOCATION_NOT_FOUND` - LOCATION_NOT_FOUND
+        * `LOCATION_OUTSIDE_USA` - LOCATION_OUTSIDE_USA
+        * `SAME_START_AND_FINISH` - SAME_START_AND_FINISH
+        * `ROUTE_NOT_FOUND` - ROUTE_NOT_FOUND
+        * `NO_FUEL_STATION_IN_RANGE` - NO_FUEL_STATION_IN_RANGE
+        * `NOT_FOUND` - NOT_FOUND
+        * `METHOD_NOT_ALLOWED` - METHOD_NOT_ALLOWED
+        * `NOT_ACCEPTABLE` - NOT_ACCEPTABLE
+        * `RATE_LIMIT_EXCEEDED` - RATE_LIMIT_EXCEEDED
+        * `ROUTING_PROVIDER_ERROR` - ROUTING_PROVIDER_ERROR
+        * `ROUTING_PROVIDER_UNAVAILABLE` - ROUTING_PROVIDER_UNAVAILABLE
+        * `SERVICE_UNAVAILABLE` - SERVICE_UNAVAILABLE
+        * `ROUTING_PROVIDER_TIMEOUT` - ROUTING_PROVIDER_TIMEOUT
+        * `INTERNAL_ERROR` - INTERNAL_ERROR
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        code:
+          $ref: '#/components/schemas/ErrorCodeEnum'
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldErrorSchema'
+        request_id:
+          type: string
+      required:
+      - code
+      - message
+      - request_id
+      - success
+    FieldErrorCodeEnum:
+      enum:
+      - REQUIRED
+      - INVALID_FORMAT
+      - OUT_OF_RANGE
+      - UNKNOWN_PARAMETER
+      - NOT_FOUND
+      - OUTSIDE_USA
+      type: string
+      description: |-
+        * `REQUIRED` - REQUIRED
+        * `INVALID_FORMAT` - INVALID_FORMAT
+        * `OUT_OF_RANGE` - OUT_OF_RANGE
+        * `UNKNOWN_PARAMETER` - UNKNOWN_PARAMETER
+        * `NOT_FOUND` - NOT_FOUND
+        * `OUTSIDE_USA` - OUTSIDE_USA
+    FieldErrorSchema:
+      type: object
+      properties:
+        field:
+          type: string
+        code:
+          $ref: '#/components/schemas/FieldErrorCodeEnum'
+        message:
+          type: string
+      required:
+      - code
+      - field
+      - message
+    FuelStopSchema:
+      type: object
+      properties:
+        sequence:
+          type: integer
+        station:
+          $ref: '#/components/schemas/StationSchema'
+        mile_marker:
+          type: number
+          format: double
+        off_route_miles:
+          type: number
+          format: double
+        price_per_gallon:
+          type: number
+          format: double
+        gallons:
+          type: number
+          format: double
+        cost:
+          type: number
+          format: double
+        fuel_on_arrival_gallons:
+          type: number
+          format: double
+      required:
+      - cost
+      - fuel_on_arrival_gallons
+      - gallons
+      - mile_marker
+      - off_route_miles
+      - price_per_gallon
+      - sequence
+      - station
+    LinksSchema:
+      type: object
+      properties:
+        self:
+          type: string
+      required:
+      - self
+    LocationPrecisionEnum:
+      enum:
+      - town
+      type: string
+      description: '* `town` - town'
+    LocationSchema:
+      type: object
+      properties:
+        query:
+          type: string
+        label:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        resolved_by:
+          $ref: '#/components/schemas/ResolvedByEnum'
+      required:
+      - label
+      - lat
+      - lng
+      - query
+      - resolved_by
+    MapSchema:
+      type: object
+      properties:
+        geojson:
+          description: 'GeoJSON FeatureCollection: route, start, finish, stops.'
+        view_url:
+          type: string
+      required:
+      - geojson
+      - view_url
+    MetaSchema:
+      type: object
+      properties:
+        dataset_version:
+          type: integer
+        algorithm:
+          type: string
+        routing_provider:
+          type: string
+        units:
+          $ref: '#/components/schemas/UnitsSchema'
+        trace:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 'Only with X-Debug-Trace: true where enabled.'
+      required:
+      - algorithm
+      - dataset_version
+      - routing_provider
+      - units
+    ResolvedByEnum:
+      enum:
+      - coordinates
+      - geocoder
+      type: string
+      description: |-
+        * `coordinates` - coordinates
+        * `geocoder` - geocoder
+    RoutePlanDataSchema:
+      type: object
+      properties:
+        start:
+          $ref: '#/components/schemas/LocationSchema'
+        finish:
+          $ref: '#/components/schemas/LocationSchema'
+        route:
+          $ref: '#/components/schemas/RouteSchema'
+        vehicle:
+          $ref: '#/components/schemas/VehicleSchema'
+        fuel_stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/FuelStopSchema'
+        summary:
+          $ref: '#/components/schemas/SummarySchema'
+        map:
+          $ref: '#/components/schemas/MapSchema'
+      required:
+      - finish
+      - fuel_stops
+      - map
+      - route
+      - start
+      - summary
+      - vehicle
+    RoutePlanResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RoutePlanDataSchema'
+        meta:
+          $ref: '#/components/schemas/MetaSchema'
+        links:
+          $ref: '#/components/schemas/LinksSchema'
+      required:
+      - data
+      - links
+      - message
+      - meta
+      - success
+    RouteSchema:
+      type: object
+      properties:
+        distance_miles:
+          type: number
+          format: double
+        duration_hours:
+          type: number
+          format: double
+        bbox:
+          type: array
+          items:
+            type: number
+            format: double
+          description: '[west, south, east, north] in decimal degrees.'
+          maxItems: 4
+          minItems: 4
+        polyline:
+          type: string
+          description: Encoded polyline, precision 5.
+      required:
+      - bbox
+      - distance_miles
+      - duration_hours
+      - polyline
+    StationSchema:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: OPIS truckstop ID.
+        name:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        location_precision:
+          $ref: '#/components/schemas/LocationPrecisionEnum'
+      required:
+      - address
+      - city
+      - id
+      - lat
+      - lng
+      - location_precision
+      - name
+      - state
+    SummarySchema:
+      type: object
+      properties:
+        total_gallons:
+          type: number
+          format: double
+        total_fuel_cost:
+          type: number
+          format: double
+        average_price_per_gallon:
+          type:
+          - number
+          - 'null'
+          format: double
+        stops:
+          type: integer
+        stations_considered:
+          type: integer
+      required:
+      - average_price_per_gallon
+      - stations_considered
+      - stops
+      - total_fuel_cost
+      - total_gallons
+    UnitsSchema:
+      type: object
+      properties:
+        distance:
+          type: string
+        volume:
+          type: string
+        currency:
+          type: string
+      required:
+      - currency
+      - distance
+      - volume
+    VehicleSchema:
+      type: object
+      properties:
+        range_miles:
+          type: number
+          format: double
+        mpg:
+          type: number
+          format: double
+        tank_gallons:
+          type: number
+          format: double
+        start_fuel_gallons:
+          type: number
+          format: double
+      required:
+      - mpg
+      - range_miles
+      - start_fuel_gallons
+      - tank_gallons

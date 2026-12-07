@@ -102,6 +102,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2048
 
+SPECTACULAR_SETTINGS = {
+    "OAS_VERSION": "3.1.0",
+    "TITLE": "Fuel Route Planner API",
+    "DESCRIPTION": "Plans US truck routes with cost-optimal fuel stops.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": False,
+    "ENUM_NAME_OVERRIDES": {
+        "ErrorCodeEnum": "apps.core.errors.ErrorCode",
+        "FieldErrorCodeEnum": "apps.core.errors.FieldErrorCode",
+    },
+}
+
 SECURE_REFERRER_POLICY = "no-referrer"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 

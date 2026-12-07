@@ -9,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.views import APIView
 
 from apps.core.context import set_cache_outcome
+from apps.route_plans.api.schema import ROUTE_PLAN_SCHEMA
 from apps.route_plans.api.serializers import RoutePlanQuerySerializer
 from apps.route_plans.container import build_representation_service
 
@@ -22,6 +23,7 @@ def _if_modified_since(value: str | None) -> datetime | None:
 
 
 class RoutePlanView(APIView):
+    @ROUTE_PLAN_SCHEMA
     def get(self, request: Request) -> HttpResponse:
         serializer = RoutePlanQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
