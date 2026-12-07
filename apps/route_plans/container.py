@@ -1,0 +1,58 @@
+"""Composition root: the only place adapters are wired to ports (02 §3)."""
+
+from functools import cache
+
+from django.conf import settings
+from django.utils import timezone
+
+from apps.core.http import get_http_client
+from apps.core.resilience import CircuitBreaker
+from apps.fuel_stations.read_repositories import (
+    PostgisBoundaryRepository,
+    PostgisFuelStationRepository,
+)
+from apps.fuel_stations.repositories import DatasetVersionRepository
+from apps.fuel_stations.version_store import DatasetVersionStore
+from apps.route_plans.api.representation import (
+    NullRepresentationStore,
+    RoutePlanRenderer,
+    RoutePlanRepresentationService,
+)
+from apps.route_plans.infrastructure.ors import OrsGeocodingProvider, OrsRoutingProvider
+from apps.route_plans.services.location_resolver import LocationResolver
+from apps.route_plans.services.route_planner import RoutePlannerService
+
+BREAKER_FAILURES = 5
+BREAKER_RESET_S = 30.0
+
+
+@cache
+def build_representation_service() -> RoutePlanRepresentationService:
+    client = get_http_client()
+    geocoder = OrsGeocodingProvider(
+        client=client,
+        api_key=settings.ORS_API_KEY,
+        base_url=settings.ORS_BASE_URL,
+        breaker=CircuitBreaker(BREAKER_FAILURES, BREAKER_RESET_S),
+    )
+    routing = OrsRoutingProvider(
+        profile=settings.ORS_PROFILE,
+        client=client,
+        api_key=settings.ORS_API_KEY,
+        base_url=settings.ORS_BASE_URL,
+        breaker=CircuitBreaker(BREAKER_FAILURES, BREAKER_RESET_S),
+    )
+    versions = DatasetVersionStore(DatasetVersionRepository())
+    planner = RoutePlannerService(
+        resolver=LocationResolver(geocoder, PostgisBoundaryRepository()),
+        routing=routing,
+        stations=PostgisFuelStationRepository(),
+        versions=versions,
+    )
+    return RoutePlanRepresentationService(
+        planner=planner,
+        store=NullRepresentationStore(),
+        versions=versions,
+        renderer=RoutePlanRenderer(),
+        clock=timezone.now,
+    )
