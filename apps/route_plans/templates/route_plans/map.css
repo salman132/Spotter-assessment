@@ -84,7 +84,17 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .06em;
 .pin-stop { background: var(--stop); }
 .pin-stop.is-reached { box-shadow: 0 0 0 4px rgba(194,65,12,.25), 0 1px 4px rgba(15,23,42,.45); }
 .vehicle { border-radius: 50%; background: var(--brand); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,78,216,.25), 0 1px 4px rgba(15,23,42,.5); }
-.leaflet-popup-content { font: 13px/1.4 system-ui, sans-serif; margin: 10px 14px; }
+.leaflet-popup-content { font: 13px/1.4 system-ui, sans-serif; margin: 12px 16px; }
+.pop-kind { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pop-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.pop-sub { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pop-rows { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.pop-rows dt { color: var(--muted); }
+.pop-rows dd { margin: 0; text-align: right; font-weight: 600; }
+.pop-next { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.leaflet-tooltip.leg-label { padding: 2px 8px; border: 0; border-radius: 999px; background: var(--appbar); color: #fff;
+  font: 600 11px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px rgba(15,23,42,.4); }
+.leaflet-tooltip.leg-label::before { display: none; }
 
 @media (max-width: 900px) {
   body { height: auto; }

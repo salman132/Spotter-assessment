@@ -49,6 +49,7 @@
     return element;
   }
   function gal(value) { return Math.max(0, value).toFixed(2) + " gal"; }
+  function km(mileValue) { return (mileValue * 1.609344).toLocaleString("en-US", { maximumFractionDigits: 1 }); }
   function money(value) { return "$" + value.toFixed(2); }
   function miles(value) { return value.toLocaleString("en-US", { maximumFractionDigits: 1 }); }
   function hours(value) {
@@ -133,14 +134,11 @@
     // One entry per step of the journey: start, each fuel stop, finish.
     var steps = [];
     function addStep(spec) {
-      var popup = document.createElement("div");
-      popup.appendChild(text("strong", spec.name));
-      popup.appendChild(text("div", spec.popup));
       var marker = L.marker(spec.latlng, {
         icon: pin("pin-" + spec.kind, spec.badge, spec.kind === "stop" ? 24 : 28),
         keyboard: false,
         zIndexOffset: spec.kind === "stop" ? 500 : 1000
-      }).bindPopup(popup).addTo(map);
+      }).addTo(map);
       var item = document.createElement("li");
       item.className = "step step-" + spec.kind;
       var dot = text("span", spec.badge, "dot");
@@ -158,7 +156,8 @@
       stepsList.appendChild(item);
       var step = {
         kind: spec.kind, mile: spec.mile, cost: spec.cost || 0, marker: marker, item: item,
-        arrival: spec.arrival, leaves: spec.leaves, leg: leg
+        arrival: spec.arrival, leaves: spec.leaves, leg: leg,
+        label: spec.label, name: spec.name, place: spec.place, price: spec.price, gallons: spec.gallons
       };
       button.addEventListener("click", function () { focusStep(step); });
       marker.on("click", function () { focusStep(step); });
@@ -169,8 +168,7 @@
       kind: "start", badge: "A", label: "Start · mile 0", mile: 0,
       latlng: [data.start.lat, data.start.lng], name: data.start.label,
       detail: data.vehicle.start_fuel_gallons + " gal in the tank",
-      arrival: data.vehicle.start_fuel_gallons, leaves: data.vehicle.start_fuel_gallons,
-      popup: "Start · " + data.vehicle.start_fuel_gallons + " gal in the tank"
+      arrival: data.vehicle.start_fuel_gallons, leaves: data.vehicle.start_fuel_gallons
     });
     data.fuel_stops.forEach(function (stop) {
       var s = stop.station;
@@ -180,16 +178,14 @@
         arrival: stop.fuel_on_arrival_gallons, leaves: stop.fuel_on_arrival_gallons + stop.gallons,
         label: "Fuel stop " + stop.sequence + " · mile " + miles(stop.mile_marker),
         latlng: [s.lat, s.lng], name: s.name, amount: money(stop.cost),
-        detail: s.city + ", " + s.state + " · buys " + purchase,
-        popup: s.city + ", " + s.state + " · buys " + purchase + " = " + money(stop.cost) + " · tank " +
-          gal(stop.fuel_on_arrival_gallons) + " → " + gal(stop.fuel_on_arrival_gallons + stop.gallons)
+        place: s.city + ", " + s.state, price: stop.price_per_gallon, gallons: stop.gallons,
+        detail: s.city + ", " + s.state + " · buys " + purchase
       });
     });
     addStep({
       kind: "finish", badge: "B", label: "Destination · mile " + miles(total), mile: total,
       latlng: [data.finish.lat, data.finish.lng], name: data.finish.label,
-      detail: "Total fuel cost", amount: money(data.summary.total_fuel_cost),
-      popup: "Destination · " + miles(total) + " miles"
+      detail: "Total fuel cost", amount: money(data.summary.total_fuel_cost)
     });
 
     // Fuel check per leg: what the tank holds on leaving, and what the next leg needs.
@@ -210,6 +206,67 @@
       step.leg.textContent = tankLine + " · next " + miles(legMiles) + " mi needs " + gal(needs);
       step.leg.classList.toggle("ok", step.leaves + 0.005 >= needs);
     });
+
+    // Popups and leg labels need the next step, so they are built once every step exists.
+    steps.forEach(function (step, index) {
+      var next = steps[index + 1];
+      step.marker.bindPopup(popupFor(step, next), { maxWidth: 320, minWidth: 240 });
+      if (next) {
+        var legMiles = next.mile - step.mile;
+        L.tooltip({ permanent: true, direction: "center", className: "leg-label", interactive: false })
+          .setLatLng(pointAt((step.mile + next.mile) / 2).point)
+          .setContent(miles(legMiles) + " mi · " + km(legMiles) + " km")
+          .addTo(map);
+      }
+    });
+
+    function popupFor(step, next) {
+      var box = document.createElement("div");
+      box.className = "pop";
+      box.appendChild(text("div", step.label, "pop-kind"));
+      box.appendChild(text("div", step.name, "pop-name"));
+      if (step.place) { box.appendChild(text("div", step.place + " · $" + step.price + "/gal", "pop-sub")); }
+      var rows = document.createElement("dl");
+      rows.className = "pop-rows";
+      function row(label, value) {
+        rows.appendChild(text("dt", label));
+        rows.appendChild(text("dd", value));
+      }
+      if (step.kind === "stop") {
+        row("Buys", step.gallons + " gal = " + money(step.cost));
+        row("Tank", gal(step.arrival) + " → " + gal(step.leaves));
+      } else if (step.kind === "start") {
+        row("Tank", gal(step.leaves));
+      } else {
+        row("Tank on arrival", gal(step.arrival));
+        row("Total fuel cost", money(data.summary.total_fuel_cost));
+      }
+      box.appendChild(rows);
+      if (next) {
+        var legMiles = next.mile - step.mile;
+        var ahead = document.createElement("div");
+        ahead.className = "pop-next";
+        ahead.appendChild(text("div", next.kind === "finish" ? "Next · destination" : "Next fuel stop", "pop-kind"));
+        ahead.appendChild(text("div", next.name, "pop-name"));
+        var facts = [];
+        if (next.place) { facts.push(next.place); }
+        if (next.price) {
+          var change = step.price ? " (" + (next.price < step.price ? "−" : "+") + "$" +
+            Math.abs(next.price - step.price).toFixed(3) + ")" : "";
+          facts.push("$" + next.price + "/gal" + change);
+        }
+        ahead.appendChild(text("div", facts.join(" · "), "pop-sub"));
+        var leg = document.createElement("dl");
+        leg.className = "pop-rows";
+        leg.appendChild(text("dt", "Distance"));
+        leg.appendChild(text("dd", miles(legMiles) + " mi · " + km(legMiles) + " km"));
+        leg.appendChild(text("dt", "Fuel needed"));
+        leg.appendChild(text("dd", gal(legMiles / mpg)));
+        ahead.appendChild(leg);
+        box.appendChild(ahead);
+      }
+      return box;
+    }
 
     function fuelAt(mile, reached) {
       var from = steps[reached];

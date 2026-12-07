@@ -86,3 +86,9 @@ def test_map_page_shows_a_live_fuel_gauge(client: Client) -> None:
     html = client.get("/map/").content.decode()
     assert 'id="fuel-level"' in html
     assert 'id="fuel-bar"' in html
+
+
+def test_map_page_styles_leg_distance_labels_and_structured_popups(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert ".leg-label" in html
+    assert ".pop-next" in html
