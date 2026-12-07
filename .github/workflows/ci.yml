@@ -79,3 +79,28 @@ jobs:
       - run: uv sync
       - name: Dependency vulnerability audit
         run: uv run pip-audit
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ORS_BASE_URL: http://ors-stub:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Build the image and start the stack with the routing stub
+        run: docker compose --profile stub up -d --build --wait
+      - name: Image size
+        run: docker image ls route-planner:latest
+      - run: uv sync
+      - name: End-to-end smoke test
+        env:
+          E2E_BASE_URL: http://localhost:8000
+        run: uv run pytest tests/e2e -v
+      - name: Web logs on failure
+        if: failure()
+        run: docker compose logs web
