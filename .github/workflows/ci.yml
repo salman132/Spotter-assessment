@@ -34,6 +34,10 @@ jobs:
         run: uv run ruff check .
       - name: mypy strict
         run: uv run mypy .
+      - name: OpenAPI contract drift
+        run: |
+          uv run python manage.py spectacular --validate --file /tmp/openapi.yaml
+          diff -u docs/api/openapi.yaml /tmp/openapi.yaml
 
   tests:
     name: tests
