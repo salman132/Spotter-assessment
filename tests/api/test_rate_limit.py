@@ -8,6 +8,12 @@ from tests.api.wiring import URL, Wiring
 
 pytestmark = pytest.mark.integration
 PARAMS = {"start": "chicago, il", "finish": "39.7392,-104.9903"}
+FROZEN_NOW = 1_795_999_990.0  # 10 s into a window, so a test can never straddle two windows
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("apps.core.ratelimit.time.time", lambda: FROZEN_NOW)
 
 
 def test_requests_over_the_limit_get_429_with_headers(
@@ -24,7 +30,7 @@ def test_requests_over_the_limit_get_429_with_headers(
     body = third.json()
     assert body["code"] == "RATE_LIMIT_EXCEEDED"
     assert "errors" not in body
-    assert 1 <= int(third["Retry-After"]) <= 60
+    assert int(third["Retry-After"]) == 50
     assert int(third["RateLimit-Reset"]) > 0
     assert third["X-Request-ID"]
 

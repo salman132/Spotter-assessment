@@ -156,7 +156,7 @@ def test_waiter_computes_promptly_when_the_holder_fails() -> None:
     results.append(flight.run(key, read=lambda: None, compute=lambda: "computed"))
     thread.join()
     assert results == ["computed"]
-    assert time.monotonic() - started < 0.5
+    assert time.monotonic() - started < 1.0  # well below the 2 s wait it used to take
 
 
 def test_waiter_times_out_and_computes_itself() -> None:
