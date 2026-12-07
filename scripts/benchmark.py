@@ -2,11 +2,14 @@
 
 Usage: uv run python scripts/benchmark.py --base-url http://localhost:8000 [--warm 200]
 
-Cold requests use distinct coordinate pairs so each one misses every cache (one routing
-call each). Warm requests repeat one query; revalidations send its ETag.
+Cold requests nudge each coordinate pair by a few metres on every run, so they miss every
+cache (one routing call each); each line shows the measured routing time from
+Server-Timing. Warm requests repeat one query; revalidations send its ETag.
 """
 
 import argparse
+import random
+import re
 import statistics
 import time
 
@@ -23,6 +26,13 @@ COLD_TRIPS = [
     ("44.9778,-93.2650", "41.2565,-95.9345"),  # Minneapolis → Omaha
     ("37.7749,-122.4194", "40.7128,-74.0060"),  # San Francisco → New York
 ]
+
+
+def nudge(point: str) -> str:
+    """Shift a coordinate by up to ~100 m so the route cache key is new on every run."""
+    lat, lng = (float(part) for part in point.split(","))
+    shift = random.uniform(-0.001, 0.001)  # noqa: S311  # not cryptographic
+    return f"{lat + shift:.5f},{lng - shift:.5f}"
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -54,18 +64,15 @@ def main() -> None:
     with httpx.Client(base_url=args.base_url, timeout=30) as client:
         cold: list[float] = []
         for start, finish in COLD_TRIPS:
-            # A unique corridor value guarantees a representation-cache miss on reruns too.
-            params = {
-                "start": start,
-                "finish": finish,
-                "corridor_miles": f"{10 + time.time_ns() % 997 / 1000:.2f}",
-            }
+            params = {"start": nudge(start), "finish": nudge(finish)}
             elapsed, response = timed(client, params)
             response.raise_for_status()
             cold.append(elapsed)
             summary = response.json()["data"]["summary"]
+            routing = re.search(r"routing;dur=([\d.]+)", response.headers.get("Server-Timing", ""))
             print(
-                f"  cold {start} → {finish}: {elapsed:7.1f} ms, "
+                f"  cold {start} → {finish}: {elapsed:7.1f} ms "
+                f"(routing {routing.group(1) if routing else '-'} ms), "
                 f"X-Cache={response.headers['X-Cache']}, stops={summary['stops']}, "
                 f"cost=${summary['total_fuel_cost']}"
             )

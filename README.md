@@ -7,7 +7,16 @@ routing comes from OpenRouteService.
 
 ![Chicago to Denver: route and fuel stops](docs/images/map-chicago-denver.jpg)
 
-SUMMARY_EXAMPLE
+```bash
+curl -s 'http://localhost:8000/api/v1/route-plans/?start=Chicago,%20IL&finish=Denver,%20CO' | jq .data.summary
+```
+
+```json
+{"total_gallons": 50.08, "total_fuel_cost": 140.88, "average_price_per_gallon": 2.813, "stops": 2, "stations_considered": 200}
+```
+
+The truck starts with a full tank (500 miles), tops up 5.67 gal at Gretna, NE ($2.921) to
+reach a cheaper station, then buys 44.41 gal at Waco, NE ($2.799) — enough to finish.
 
 ## Contents
 
@@ -58,7 +67,114 @@ Equivalent inputs (`"  Chicago ,IL "`, `"chicago, il"`) share one cache entry an
 
 **Response** (a real response, shortened; full schema in the OpenAPI document):
 
-RESPONSE_EXAMPLE
+```json
+{
+  "success": true,
+  "message": "Route plan computed successfully.",
+  "data": {
+    "start": {
+      "query": "chicago, il",
+      "label": "Chicago, IL, USA",
+      "lat": 41.87897,
+      "lng": -87.66063,
+      "resolved_by": "geocoder"
+    },
+    "finish": {
+      "query": "denver, co",
+      "label": "Denver, CO, USA",
+      "lat": 39.74096,
+      "lng": -104.9858,
+      "resolved_by": "geocoder"
+    },
+    "route": {
+      "distance_miles": 1000.8,
+      "duration_hours": 19.1,
+      "bbox": [
+        -104.99543,
+        39.74054,
+        -87.66063,
+        41.90565
+      ],
+      "polyline": "unr~F|e`vOB`GD|K@fA@`B?V\u2026"
+    },
+    "vehicle": {
+      "range_miles": 500.0,
+      "mpg": 10.0,
+      "tank_gallons": 50.0,
+      "start_fuel_gallons": 50.0
+    },
+    "fuel_stops": [
+      {
+        "sequence": 1,
+        "station": {
+          "id": 69840,
+          "name": "KUM & GO #0370",
+          "address": "I-80, EXIT 439 & SR-370",
+          "city": "Gretna",
+          "state": "NE",
+          "lat": 41.12792,
+          "lng": -96.19686,
+          "location_precision": "town"
+        },
+        "mile_marker": 480.4,
+        "off_route_miles": 0.1,
+        "price_per_gallon": 2.921,
+        "gallons": 5.67,
+        "cost": 16.57,
+        "fuel_on_arrival_gallons": 1.96
+      },
+      {
+        "sequence": 2,
+        "station": {
+          "id": 68368,
+          "name": "AKAL TRAVEL CENTER",
+          "address": "I-80 EX 360",
+          "city": "Waco",
+          "state": "NE",
+          "lat": 40.897,
+          "lng": -97.46175,
+          "location_precision": "town"
+        },
+        "mile_marker": 556.7,
+        "off_route_miles": 5.2,
+        "price_per_gallon": 2.799,
+        "gallons": 44.41,
+        "cost": 124.31,
+        "fuel_on_arrival_gallons": 0.0
+      }
+    ],
+    "summary": {
+      "total_gallons": 50.08,
+      "total_fuel_cost": 140.88,
+      "average_price_per_gallon": 2.813,
+      "stops": 2,
+      "stations_considered": 200
+    },
+    "map": {
+      "geojson": {
+        "type": "FeatureCollection",
+        "features": [
+          "route LineString, start, finish and one Point per fuel stop"
+        ]
+      },
+      "view_url": "/map/?corridor_miles=10.00&finish=denver%2C+co&start=chicago%2C+il&start_fuel_gallons=50.00"
+    }
+  },
+  "meta": {
+    "dataset_version": 2,
+    "algorithm": "greedy-min-cost-v1",
+    "routing_provider": "openrouteservice",
+    "units": {
+      "distance": "mile",
+      "volume": "gallon",
+      "currency": "USD"
+    }
+  },
+  "links": {
+    "self": "/api/v1/route-plans/?corridor_miles=10.00&finish=denver%2C+co&start=chicago%2C+il&start_fuel_gallons=50.00"
+  }
+}
+```
 
 **Errors** always use one envelope: `{"success": false, "code", "message", "errors"?, "request_id"}`.
 
@@ -120,7 +236,24 @@ GET /api/v1/route-plans/
 
 ## Performance
 
-PERFORMANCE_TABLE
+Measured on 2026-12-07 with `scripts/benchmark.py` against the Docker Compose stack
+(Apple Silicon laptop in Dhaka, real OpenRouteService over the internet, full dataset):
+
+| Path | Budget (p95) | Measured p50 | Measured p95 |
+|---|---|---|---|
+| Cold request, one routing call (8 distinct trips) | ≤ 1.5 s ([EX-002](docs/standards/exceptions.md)) | 265 ms | 888 ms (first call, incl. connection setup) |
+| Cached response (`X-Cache: HIT`, 200 requests) | ≤ 50 ms | 2.5 ms | 3.3 ms |
+| `304 Not Modified` revalidation (200 requests) | ≤ 20 ms | 2.4 ms | 3.3 ms |
+| Spatial candidate query, San Francisco → New York | ≤ 50 ms | — | 46 ms execution ([ADR 0002](docs/adr/0002-spatial-candidate-query.md)) |
+| Optimizer, 1,000 candidate stations | ≤ 10 ms | — | < 10 ms (tested) |
+
+- In a cold request almost all the time is the routing call (217–801 ms in this run);
+  `Server-Timing` shows the split, e.g. `routing;dur=801, db;dur=46, optimize;dur=0.3`.
+- San Francisco → New York (2,907 miles, 14 fuel stops, $729.31) takes about 650 ms cold.
+- Reproduce: `docker compose up -d`, then
+  `RATE_LIMIT_PER_MINUTE=100000 docker compose up -d web` (one host IP behind Docker port
+  publishing) and `uv run python scripts/benchmark.py`. Cold trips nudge the coordinates
+  by ~100 m per run so they always miss the caches.
 
 ## Assumptions and limitations
 
