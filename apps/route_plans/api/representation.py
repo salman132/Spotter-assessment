@@ -3,6 +3,7 @@
 The planner knows nothing about bytes or caching; the view knows nothing about stores.
 """
 
+import contextlib
 import hashlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -12,8 +13,9 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 
-from apps.core.cache import cache_key
+from apps.core.cache import CacheUnavailableError, cache_key
 from apps.core.envelope import dumps, success_body
+from apps.core.timing import timed
 from apps.route_plans.domain.dto import (
     FuelStop,
     GeoPoint,
@@ -53,9 +55,32 @@ class RepresentationResult:
 
 
 class RepresentationStore(Protocol):
-    def get(self, key: str) -> Representation | None: ...
+    def get(self, key: str) -> Representation | None:
+        """None on a miss; raises CacheUnavailableError when the store cannot be used."""
+        ...
 
     def put(self, key: str, value: Representation) -> None: ...
+
+
+class Coalescer(Protocol):
+    """Lets one caller compute a missing representation while concurrent callers wait."""
+
+    def run(
+        self,
+        key: str,
+        read: Callable[[], Representation | None],
+        compute: Callable[[], Representation],
+    ) -> Representation: ...
+
+
+class PassThroughCoalescer:
+    def run(
+        self,
+        key: str,
+        read: Callable[[], Representation | None],
+        compute: Callable[[], Representation],
+    ) -> Representation:
+        return compute()
 
 
 class NullRepresentationStore:
@@ -251,12 +276,14 @@ class RoutePlanRepresentationService:
         versions: DatasetVersionReader,
         renderer: RoutePlanRenderer,
         clock: Callable[[], datetime],
+        coalescer: Coalescer | None = None,
     ) -> None:
         self._planner = planner
         self._store = store
         self._versions = versions
         self._renderer = renderer
         self._clock = clock
+        self._coalescer = coalescer or PassThroughCoalescer()
 
     def get(
         self,
@@ -267,24 +294,48 @@ class RoutePlanRepresentationService:
     ) -> RepresentationResult:
         version = self._versions.current().version
         key = request_key(query, version)
-        cache: CacheOutcome = "HIT"
-        representation = self._store.get(key)
-        if representation is None:
-            cache = "MISS"
-            plan = self._planner.plan(query)
-            body = self._renderer.render(plan, query)
-            representation = Representation(
-                body=body,
-                etag=make_etag(body),
-                last_modified=self._clock().replace(microsecond=0),
-            )
-            self._store.put(key, representation)
+        cache: CacheOutcome
+        try:
+            with timed("cache"):
+                representation = self._store.get(key)
+        except CacheUnavailableError:
+            cache, representation = "BYPASS", self._build(query)
+        else:
+            if representation is not None:
+                cache = "HIT"
+            else:
+                cache = "MISS"
+                representation = self._coalescer.run(
+                    key,
+                    read=lambda: self._read_quietly(key),
+                    compute=lambda: self._build_and_store(key, query),
+                )
         return RepresentationResult(
             representation=representation,
             not_modified=_not_modified(representation, if_none_match, if_modified_since),
             cache=cache,
             dataset_version=version,
         )
+
+    def _build(self, query: RoutePlanQuery) -> Representation:
+        body = self._renderer.render(self._planner.plan(query), query)
+        return Representation(
+            body=body,
+            etag=make_etag(body),
+            last_modified=self._clock().replace(microsecond=0),
+        )
+
+    def _build_and_store(self, key: str, query: RoutePlanQuery) -> Representation:
+        representation = self._build(query)
+        with contextlib.suppress(CacheUnavailableError):
+            self._store.put(key, representation)
+        return representation
+
+    def _read_quietly(self, key: str) -> Representation | None:
+        try:
+            return self._store.get(key)
+        except CacheUnavailableError:
+            return None
 
 
 def _not_modified(

@@ -5,6 +5,7 @@ from functools import cache
 from django.conf import settings
 from django.utils import timezone
 
+from apps.core.cache import CacheGuard, SingleFlight
 from apps.core.http import get_http_client
 from apps.core.resilience import CircuitBreaker
 from apps.fuel_stations.read_repositories import (
@@ -13,10 +14,11 @@ from apps.fuel_stations.read_repositories import (
 )
 from apps.fuel_stations.repositories import DatasetVersionRepository
 from apps.fuel_stations.version_store import DatasetVersionStore
-from apps.route_plans.api.representation import (
-    NullRepresentationStore,
-    RoutePlanRenderer,
-    RoutePlanRepresentationService,
+from apps.route_plans.api.representation import RoutePlanRenderer, RoutePlanRepresentationService
+from apps.route_plans.infrastructure.caching import (
+    CachingGeocodingProvider,
+    CachingRepresentationStore,
+    CachingRoutingProvider,
 )
 from apps.route_plans.infrastructure.ors import OrsGeocodingProvider, OrsRoutingProvider
 from apps.route_plans.services.location_resolver import LocationResolver
@@ -24,6 +26,8 @@ from apps.route_plans.services.route_planner import RoutePlannerService
 
 BREAKER_FAILURES = 5
 BREAKER_RESET_S = 30.0
+CACHE_BREAKER_FAILURES = 3
+CACHE_BREAKER_RESET_S = 15.0
 
 
 @cache
@@ -42,17 +46,22 @@ def build_representation_service() -> RoutePlanRepresentationService:
         base_url=settings.ORS_BASE_URL,
         breaker=CircuitBreaker(BREAKER_FAILURES, BREAKER_RESET_S),
     )
+    guard = CacheGuard(CircuitBreaker(CACHE_BREAKER_FAILURES, CACHE_BREAKER_RESET_S))
+    flight = SingleFlight(guard)
     versions = DatasetVersionStore(DatasetVersionRepository())
     planner = RoutePlannerService(
-        resolver=LocationResolver(geocoder, PostgisBoundaryRepository()),
-        routing=routing,
+        resolver=LocationResolver(
+            CachingGeocodingProvider(geocoder, guard), PostgisBoundaryRepository()
+        ),
+        routing=CachingRoutingProvider(routing, guard, flight),
         stations=PostgisFuelStationRepository(),
         versions=versions,
     )
     return RoutePlanRepresentationService(
         planner=planner,
-        store=NullRepresentationStore(),
+        store=CachingRepresentationStore(guard),
         versions=versions,
         renderer=RoutePlanRenderer(),
         clock=timezone.now,
+        coalescer=flight,
     )
