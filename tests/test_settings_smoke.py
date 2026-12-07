@@ -29,3 +29,29 @@ def test_production_refuses_the_development_secret_key() -> None:
     )
     assert result.returncode != 0
     assert "DJANGO_SECRET_KEY" in result.stderr
+
+
+def test_debug_trace_is_forced_off_in_production() -> None:
+    import os
+    import subprocess
+    import sys
+
+    env = {
+        **os.environ,
+        "ENVIRONMENT": "production",
+        "DJANGO_SECRET_KEY": "x" * 50,
+        "DEBUG_TRACE_ENABLED": "true",
+        "DJANGO_SETTINGS_MODULE": "config.settings",
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from django.conf import settings; print(settings.DEBUG_TRACE_ENABLED)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "False"

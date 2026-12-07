@@ -101,6 +101,6 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:8000
         run: uv run pytest tests/e2e -v
-      - name: Web logs on failure
+      - name: Service logs on failure
         if: failure()
-        run: docker compose logs web
+        run: docker compose --profile stub logs

@@ -89,7 +89,8 @@ ORS_BASE_URL = env("ORS_BASE_URL", "https://api.heigit.org")
 ORS_PROFILE = env("ORS_PROFILE", "driving-hgv")
 CENSUS_ALLOWED_HOSTS = ("www2.census.gov",)
 
-DEBUG_TRACE_ENABLED = env_bool("DEBUG_TRACE_ENABLED", default=DEBUG)
+# Debug traces are for development and staging only (01 §12.2); production forces them off.
+DEBUG_TRACE_ENABLED = env_bool("DEBUG_TRACE_ENABLED", default=DEBUG) and ENVIRONMENT != "production"
 RATE_LIMIT_PER_MINUTE = int(env("RATE_LIMIT_PER_MINUTE", "60"))
 
 # Integer versions that are part of cache keys (docs/standards/04-caching.md §4.3).
