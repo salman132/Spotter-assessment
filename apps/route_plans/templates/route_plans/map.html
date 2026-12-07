@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Route Planner</title>
+<link rel="stylesheet" href="{{ leaflet_css }}" integrity="{{ leaflet_css_sri }}" crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>{{ style|safe }}</style>
+</head>
+<body>
+<header>
+  <strong>Fuel Route Planner</strong>
+  <form id="plan-form" method="get" action="/map/">
+    <input name="start" placeholder="Start, e.g. Chicago, IL" aria-label="Start">
+    <input name="finish" placeholder="Finish, e.g. Denver, CO" aria-label="Finish">
+    <button type="submit">Plan</button>
+  </form>
+  <p id="status" role="status"></p>
+</header>
+<div id="map"></div>
+<main><ol id="stops"></ol></main>
+<script src="{{ leaflet_js }}" integrity="{{ leaflet_js_sri }}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>{{ script|safe }}</script>
+</body>
+</html>
