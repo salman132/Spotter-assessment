@@ -34,7 +34,9 @@ it has already finished by now).
 1. **Left panel, top:** distance, drive time, fuel stops and total fuel cost come straight from
    `route` and `summary` in the response.
 2. **The drive:** a marker travels A → B and pauses at each fuel stop, placed by its
-   `mile_marker`. The progress bar and "Mile … · $… fuel" count up, and the itinerary fills in.
+   `mile_marker`. The progress bar and "Mile … · $… fuel" count up, the fuel gauge drains at
+   10 MPG and refills at each stop, and the itinerary fills in. Each row shows the tank on
+   arrival and on leaving, and the fuel the next leg needs (✓ when covered).
    "This is the optimizer's answer: it skips pricier stations and buys only what it needs to
    reach the next cheaper one."
 3. **Itinerary:** click *Fuel stop 2* — the map flies to that station and opens its price,
