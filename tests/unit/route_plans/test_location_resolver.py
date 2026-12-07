@@ -68,3 +68,32 @@ def test_normalized_coordinates_are_still_recognized_as_coordinates(raw: str) ->
     normalized = normalize_location(raw)
     assert "e" not in normalized
     assert parse_coordinates(normalized) is not None
+
+
+@pytest.mark.parametrize("query", ["toronto, on", "vancouver, bc", "toronto, on, canada"])
+def test_non_us_region_code_is_rejected_before_geocoding(query: str) -> None:
+    geocoder = FakeGeocoder()
+    with pytest.raises(LocationOutsideUsaError) as caught:
+        resolver(geocoder).resolve(query, "start")
+    assert caught.value.errors[0].field == "start"
+    assert geocoder.calls == []
+
+
+def test_same_named_town_in_another_state_is_not_accepted() -> None:
+    toronto_oh = GeocodeResult(GeoPoint(40.45711, -80.60615), "Toronto, OH, USA", "USA", "OH")
+    geocoder = FakeGeocoder({"toronto, ks": toronto_oh})
+    with pytest.raises(LocationNotFoundError):
+        resolver(geocoder).resolve("toronto, ks", "start")
+
+
+@pytest.mark.parametrize("query", ["chicago, il", "chicago, il, usa", "chicago, il, united states"])
+def test_matching_state_code_is_accepted(query: str) -> None:
+    chicago = GeocodeResult(CHICAGO, "Chicago, IL, USA", "USA", "IL")
+    location = resolver(FakeGeocoder({query: chicago})).resolve(query, "start")
+    assert location.label == "Chicago, IL, USA"
+
+
+def test_place_without_a_state_code_is_not_region_checked() -> None:
+    springfield = GeocodeResult(GeoPoint(37.2, -93.29), "Springfield, MO, USA", "USA", "MO")
+    location = resolver(FakeGeocoder({"springfield": springfield})).resolve("springfield", "start")
+    assert location.label == "Springfield, MO, USA"

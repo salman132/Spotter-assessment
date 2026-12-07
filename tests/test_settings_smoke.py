@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.core.management import call_command
+from django.test import override_settings
 
 
 def test_service_name_and_versions_are_configured() -> None:
@@ -9,6 +10,7 @@ def test_service_name_and_versions_are_configured() -> None:
     assert settings.ALGORITHM_VERSION == 1
 
 
+@override_settings(ORS_API_KEY="test-key")  # the missing-key warning has its own tests
 def test_django_system_checks_pass() -> None:
     call_command("check", fail_level="WARNING")
 

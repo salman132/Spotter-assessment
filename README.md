@@ -46,6 +46,15 @@ docker compose up --build -d  # PostgreSQL+PostGIS, Redis, the API (migrates and
 - Postman: import [`docs/postman/route-planner.postman_collection.json`](docs/postman/route-planner.postman_collection.json)
 - Health: `/live`, `/ready`, `/health`; metrics at `/metrics`
 
+**No key yet?** Without `ORS_API_KEY` the stack starts and logs a `core.W001` warning, and
+route plans return `502 ROUTING_PROVIDER_ERROR` (the provider answers 401). To try the API
+offline, run the bundled stand-in instead. It returns one recorded San Francisco → New York
+route for any coordinates, so use `lat,lng` values (place names all geocode to one point):
+
+```bash
+ORS_BASE_URL=http://ors-stub:8080 docker compose --profile stub up --build -d
+```
+
 The API image is multi-stage (uv builder → slim runtime, non-root, health check, 217 MB).
 The database image is official PostgreSQL 17 with PostGIS from the PostgreSQL apt
 repository, so it runs natively on both amd64 and arm64.
@@ -64,6 +73,9 @@ repository, so it runs natively on both amd64 and arm64.
 
 Unknown parameters (including cache-busters such as `_=` or `v=`) are rejected with `422`.
 Equivalent inputs (`"  Chicago ,IL "`, `"chicago, il"`) share one cache entry and one ETag.
+A two-letter code after a place name must be a US state: `Toronto, ON` is rejected as
+`LOCATION_OUTSIDE_USA` instead of silently becoming Toronto, OH, and a match in another
+state than the one typed is `LOCATION_NOT_FOUND`.
 
 **Response** (a real response, shortened; full schema in the OpenAPI document):
 
@@ -270,7 +282,9 @@ Measured on 2026-12-07 with `scripts/benchmark.py` against the Docker Compose st
    approximate and detours to stations are not added to fuel consumption. 12 stations
    (0.18%) could not be placed reliably and are excluded; two towns with the same name in
    one state (e.g. Lewis, NY) cannot be told apart at town level.
-5. **The vehicle may arrive with fuel left;** it buys only what it needs.
+5. **No fuel reserve:** the plan buys only what it needs to reach the next cheaper station or
+   the finish, so it can reach a stop or the destination with an empty tank. That is the
+   cheapest plan under the brief's rules; a real deployment would plan to a reserve.
 6. **Rate limiting** counts per client IP. Behind Docker Desktop port publishing or a proxy,
    all clients share one IP — raise `RATE_LIMIT_PER_MINUTE` for load tests. If Redis is
    completely down, the limiter fails closed (`503`) by design (standards 01 §13.4).
