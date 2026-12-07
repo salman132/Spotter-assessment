@@ -41,7 +41,7 @@ docker compose up --build -d  # PostgreSQL+PostGIS, Redis, the API (migrates and
 ```
 
 - API: <http://localhost:8000/api/v1/route-plans/?start=Chicago,%20IL&finish=Denver,%20CO>
-- Map: <http://localhost:8000/map/?start=Chicago,%20IL&finish=Denver,%20CO> — a truck drives the route from A to B, pausing at each fuel stop; the journey list below the map is clickable (respects reduced-motion)
+- Map: <http://localhost:8000/map/?start=Chicago,%20IL&finish=Denver,%20CO> — summary panel, an animated A → B drive that pauses at each fuel stop, and a clickable itinerary (respects reduced-motion)
 - OpenAPI 3.1 contract: <http://localhost:8000/api/v1/schema/> (also [`docs/api/openapi.yaml`](docs/api/openapi.yaml))
 - Postman: import [`docs/postman/route-planner.postman_collection.json`](docs/postman/route-planner.postman_collection.json)
 - Health: `/live`, `/ready`, `/health`; metrics at `/metrics`

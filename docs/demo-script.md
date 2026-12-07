@@ -28,8 +28,20 @@ fuel cost. It calls the routing provider once per new trip and serves repeats fr
 
 ## 2:00 – 2:30 · Map
 
-Switch to the browser: route, start/finish, fuel stops with popups, total cost. "The page
-only consumes the public API; the response includes a GeoJSON map."
+Switch to the browser tab and press **▶ Replay** (the drive plays once on page load, so
+it has already finished by now).
+
+1. **Left panel, top:** distance, drive time, fuel stops and total fuel cost come straight from
+   `route` and `summary` in the response.
+2. **The drive:** a marker travels A → B and pauses at each fuel stop, placed by its
+   `mile_marker`. The progress bar and "Mile … · $… fuel" count up, and the itinerary fills in.
+   "This is the optimizer's answer: it skips pricier stations and buys only what it needs to
+   reach the next cheaper one."
+3. **Itinerary:** click *Fuel stop 2* — the map flies to that station and opens its price,
+   gallons and cost.
+
+"The page is a thin client: it only calls the public API, renders the GeoJSON in the
+response and adds no server logic."
 
 ## 2:30 – 4:30 · Code walkthrough
 

@@ -73,3 +73,10 @@ def test_map_page_has_a_journey_stepper_and_replay_control(client: Client) -> No
     assert '<ol id="steps" class="stepper"' in html
     assert '<button id="replay" type="button" hidden>' in html
     assert "prefers-reduced-motion" in html
+
+
+def test_map_page_uses_a_side_panel_workspace(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert '<aside class="panel"' in html
+    for element in ("summary", "kpis", "progress", "steps"):
+        assert f'id="{element}"' in html
