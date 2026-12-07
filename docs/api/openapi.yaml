@@ -18,92 +18,427 @@ paths:
         name: corridor_miles
         schema:
           type: number
-          format: double
-        description: Maximum station distance from the route, 1-25. Default 10.
+          minimum: 1
+          maximum: 25
+          default: 10
+        description: Maximum distance of a station from the route (miles).
       - in: query
         name: cv
         schema:
           type: integer
-        description: Optional positive integer cache-version hint; ignored.
+          minimum: 1
+        description: Optional cache-version hint; ignored for caching.
       - in: query
         name: finish
         schema:
           type: string
+          minLength: 1
+          maxLength: 200
         description: Same format as start.
         required: true
       - in: query
         name: start
         schema:
           type: string
-        description: '''lat,lng'' in decimal degrees or a US place name (1-200 chars).'
+          minLength: 1
+          maxLength: 200
+        description: '''lat,lng'' in decimal degrees or a US place name.'
         required: true
       - in: query
         name: start_fuel_gallons
         schema:
           type: number
-          format: double
-        description: Fuel in the tank at departure, 0-50. Default 50 (full).
+          minimum: 0
+          maximum: 50
+          default: 50
+        description: Fuel in the tank at departure (gallons); 50 is a full tank.
       tags:
       - route-plans
       responses:
         '200':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
+            ETag:
+              schema:
+                type: string
+              description: 'Strong ETag: first 32 hex of SHA-256 of the body, quoted.'
+            Last-Modified:
+              schema:
+                type: string
+              description: When this representation was generated (HTTP-date).
+            Cache-Control:
+              schema:
+                type: string
+              description: public, max-age=300, must-revalidate; no-store with X-Debug-Trace.
+            Vary:
+              schema:
+                type: string
+              description: Accept, Accept-Encoding.
+            X-Resource-Version:
+              schema:
+                type: integer
+              description: Fuel dataset version.
+            X-Cache:
+              schema:
+                type: string
+              description: HIT, MISS or BYPASS.
+            Server-Timing:
+              schema:
+                type: string
+              description: cache, geocode, routing, db, optimize, total (ms).
+            RateLimit-Limit:
+              schema:
+                type: integer
+              description: Requests allowed per minute.
+            RateLimit-Remaining:
+              schema:
+                type: integer
+              description: Requests left in the current window.
+            RateLimit-Reset:
+              schema:
+                type: integer
+              description: Unix time when the window resets.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/RoutePlanResponse'
-          description: ''
+              examples:
+                ChicagoToDenver:
+                  value:
+                    success: true
+                    message: Route plan computed successfully.
+                    data:
+                      start:
+                        query: chicago, il
+                        label: Chicago, IL, USA
+                        lat: 41.87897
+                        lng: -87.66063
+                        resolved_by: geocoder
+                      finish:
+                        query: 39.7392,-104.9903
+                        label: 39.73920,-104.99030
+                        lat: 39.7392
+                        lng: -104.9903
+                        resolved_by: coordinates
+                      route:
+                        distance_miles: 1002.5
+                        duration_hours: 19.1
+                        bbox:
+                        - -105.01837
+                        - 39.73846
+                        - -87.62974
+                        - 41.90565
+                        polyline: a~l~Fjk~uO...
+                      vehicle:
+                        range_miles: 500.0
+                        mpg: 10.0
+                        tank_gallons: 50.0
+                        start_fuel_gallons: 50.0
+                      fuel_stops:
+                      - sequence: 1
+                        station:
+                          id: 1234
+                          name: AKAL TRAVEL CENTER
+                          address: I-80, EXIT 420
+                          city: Waco
+                          state: NE
+                          lat: 40.89611
+                          lng: -97.46205
+                          location_precision: town
+                        mile_marker: 556.7
+                        off_route_miles: 0.6
+                        price_per_gallon: 2.799
+                        gallons: 44.59
+                        cost: 124.8
+                        fuel_on_arrival_gallons: 5.67
+                      summary:
+                        total_gallons: 50.26
+                        total_fuel_cost: 141.35
+                        average_price_per_gallon: 2.812
+                        stops: 2
+                        stations_considered: 200
+                      map:
+                        geojson:
+                          type: FeatureCollection
+                          features: []
+                        view_url: /map/?corridor_miles=10.00&finish=39.7392%2C-104.9903&start=chicago%2C+il&start_fuel_gallons=50.00
+                    meta:
+                      dataset_version: 2
+                      algorithm: greedy-min-cost-v1
+                      routing_provider: openrouteservice
+                      units:
+                        distance: mile
+                        volume: gallon
+                        currency: USD
+                    links:
+                      self: /api/v1/route-plans/?corridor_miles=10.00&finish=39.7392%2C-104.9903&start=chicago%2C+il&start_fuel_gallons=50.00
+                  summary: Chicago to Denver
+          description: Route plan.
         '304':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
+            ETag:
+              schema:
+                type: string
+              description: 'Strong ETag: first 32 hex of SHA-256 of the body, quoted.'
+            Last-Modified:
+              schema:
+                type: string
+              description: When this representation was generated (HTTP-date).
+            Cache-Control:
+              schema:
+                type: string
+              description: public, max-age=300, must-revalidate; no-store with X-Debug-Trace.
+            Vary:
+              schema:
+                type: string
+              description: Accept, Accept-Encoding.
+            X-Resource-Version:
+              schema:
+                type: integer
+              description: Fuel dataset version.
+            X-Cache:
+              schema:
+                type: string
+              description: HIT, MISS or BYPASS.
           description: Not modified (empty body).
+        '400':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'BAD_REQUEST: malformed at the HTTP level (e.g. a disallowed
+            Host).'
         '404':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unknown URL.
         '405':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Method not allowed.
         '406':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Accept excludes application/json.
         '422':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                MissingStart:
+                  value:
+                    success: false
+                    code: VALIDATION_FAILED
+                    message: One or more validation errors occurred.
+                    errors:
+                    - field: start
+                      code: REQUIRED
+                      message: This parameter is required.
+                    request_id: 6ef61d68-f86b-46b5-a4dd-b90b42dcb8a7
+                  summary: Missing start
           description: VALIDATION_FAILED, LOCATION_NOT_FOUND, LOCATION_OUTSIDE_USA,
             SAME_START_AND_FINISH, ROUTE_NOT_FOUND or NO_FUEL_STATION_IN_RANGE.
         '429':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
+            RateLimit-Limit:
+              schema:
+                type: integer
+              description: Requests allowed per minute.
+            RateLimit-Remaining:
+              schema:
+                type: integer
+              description: Requests left in the current window.
+            RateLimit-Reset:
+              schema:
+                type: integer
+              description: Unix time when the window resets.
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until a new request is accepted.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: RATE_LIMIT_EXCEEDED (Retry-After header).
         '500':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: INTERNAL_ERROR.
         '502':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ROUTING_PROVIDER_ERROR.
         '503':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ROUTING_PROVIDER_UNAVAILABLE or SERVICE_UNAVAILABLE.
         '504':
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Echoed or generated request ID.
+            X-Trace-ID:
+              schema:
+                type: string
+              description: 32-hex W3C trace ID.
+            X-Service:
+              schema:
+                type: string
+              description: Always route-planner.
           content:
             application/json:
               schema:

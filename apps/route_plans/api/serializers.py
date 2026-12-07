@@ -17,6 +17,12 @@ MAX_LOCATION_LENGTH: Final = 200
 UNKNOWN_PARAMETER: Final = "unknown_parameter"
 
 
+def _fixed(value: float) -> str:
+    """Fixed-point with up to 5 decimals: never scientific notation (1e-05 is not a coordinate)."""
+    text = f"{value:.5f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
 def normalize_location(value: str) -> str:
     """Coordinates → `lat,lng` rounded to 5 decimals; place names → NFC, casefolded,
     single spaces, `", "` between parts. Equivalent inputs share one cache entry."""
@@ -26,7 +32,7 @@ def normalize_location(value: str) -> str:
             raise serializers.ValidationError(
                 "Coordinates must be 'latitude,longitude' in decimal degrees.", code="invalid"
             )
-        return f"{point.lat},{point.lng}"
+        return f"{_fixed(point.lat)},{_fixed(point.lng)}"
     text = unicodedata.normalize("NFC", value).casefold()
     text = re.sub(r"\s+", " ", text).strip()
     return re.sub(r"\s*,\s*", ", ", text)

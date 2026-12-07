@@ -75,3 +75,82 @@ def test_schema_endpoint_serves_the_contract(client: Client) -> None:
     response = client.get("/api/v1/schema/")
     assert response.status_code == 200
     assert b"openapi: 3.1" in response.content
+
+
+def test_parameters_carry_machine_readable_limits_and_defaults(openapi: dict[str, Any]) -> None:
+    parameters = {
+        p["name"]: p["schema"]
+        for p in openapi["paths"]["/api/v1/route-plans/"]["get"]["parameters"]
+    }
+    assert parameters["start"]["maxLength"] == 200
+    assert parameters["start_fuel_gallons"] == {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 50,
+        "default": 50,
+    }
+    assert parameters["corridor_miles"] == {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 25,
+        "default": 10,
+    }
+    assert parameters["cv"]["minimum"] == 1
+
+
+def test_responses_document_headers_examples_and_400(openapi: dict[str, Any]) -> None:
+    responses = openapi["paths"]["/api/v1/route-plans/"]["get"]["responses"]
+    for status in ("200", "304"):
+        assert {
+            "ETag",
+            "Last-Modified",
+            "Cache-Control",
+            "X-Resource-Version",
+            "X-Request-ID",
+        } <= set(responses[status]["headers"])
+    assert "X-Cache" in responses["200"]["headers"]
+    assert "examples" in responses["200"]["content"]["application/json"]
+    assert "400" in responses
+
+
+@pytest.mark.parametrize(
+    ("params", "headers", "status"),
+    [
+        (
+            {"start": "chicago, il", "finish": "39.7392,-104.9903"},
+            {"Accept": "text/html"},
+            406,
+        ),
+        ({"start": "x", "finish": "y", "nope": "1"}, {}, 422),
+    ],
+)
+def test_more_response_shapes_validate_against_the_contract(
+    client: Client,
+    wiring: Wiring,
+    openapi: dict[str, Any],
+    params: dict[str, str],
+    headers: dict[str, str],
+    status: int,
+) -> None:
+    response = client.get(URL, params, headers=headers)
+    assert response.status_code == status
+    component = "RoutePlanResponse" if status == 200 else "ErrorResponse"
+    validator(openapi, component).validate(response.json())
+
+
+def test_not_found_body_validates_against_the_contract(
+    client: Client, openapi: dict[str, Any]
+) -> None:
+    validator(openapi, "ErrorResponse").validate(client.get("/api/v1/nothing/").json())
+
+
+def test_plan_without_stops_validates_against_the_contract(
+    client: Client, wiring: Wiring, openapi: dict[str, Any]
+) -> None:
+    from tests.api.wiring import CHICAGO
+    from tests.unit.route_plans.fakes import straight_route
+
+    wiring.routing.result = straight_route(90.0, CHICAGO, CHICAGO)
+    body = client.get(URL, {"start": "chicago, il", "finish": "43.0389,-87.9065"}).json()
+    assert body["data"]["summary"]["average_price_per_gallon"] is None
+    validator(openapi, "RoutePlanResponse").validate(body)
