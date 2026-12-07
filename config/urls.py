@@ -4,6 +4,7 @@ from django_prometheus import exports
 
 from apps.core import health
 from apps.core.views import allow_methods, not_found
+from apps.route_plans.web import map_page
 
 
 @allow_methods("GET", "HEAD")
@@ -19,6 +20,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("health", health.health),
     path("metrics", metrics),
     path("api/v1/", include("apps.route_plans.api.urls")),
+    path("map/", map_page, name="map"),
     # Must stay last: every unknown URL gets the JSON error contract, in every environment.
     re_path(r"^.*$", not_found),
 ]
