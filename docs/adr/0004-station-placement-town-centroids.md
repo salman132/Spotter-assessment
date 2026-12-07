@@ -29,7 +29,22 @@ station carries `location_source` and `location_precision = town`.
 
 - Pre-design measurement: 95.7% of US stations matched before handling consolidated city
   names and spacing variants.
-- Final build (`build_station_locations`, 2026-12-07): **6,626 / 6,626 placed** —
-  6,311 Census places, 129 county subdivisions, 186 via the geocoder fallback
-  (135 distinct towns, one call each at 1 request/second, 2 min 19 s). Offline matching
-  alone reaches 97.2%.
+- First build: all 6,626 placed — but a review found ~20 stations 50–1,750 miles off:
+  the geocoder fallback accepted same-named towns in other states (e.g. "Newport, MI"
+  placed in Newport, CA), and same-named Census places resolved by file order (e.g.
+  Middlebury IN placed at a rural CDP instead of the town on I-80).
+- Current build (`build_station_locations`, 2026-12-07), after state-checked fallback
+  and ranked, ambiguity-aware Census keys: **6,614 / 6,626 placed** — 6,289 Census
+  places, 142 county subdivisions, 183 via the geocoder. 17 stations moved by more than
+  25 miles versus the first build; spot checks against their interstate exits confirm the
+  new positions (Middlebury IN, Wilmington IL, Marietta OK, Webster City IA, Lake Butler
+  FL, Seymour WI, Taylor MO, Fairfield NJ).
+
+## Known limitations
+
+- **12 stations (0.18%) are excluded** rather than guessed: Amite LA (4), Moapa NV (2),
+  Curtis Bay MD (2), Newport MI, Westover MD, South Coffeyville OK, Liberty PA. Neither the
+  Census names nor a state-checked geocoder lookup placed them.
+- **Same-named towns in one state** (e.g. the two towns of Lewis, NY) cannot be told apart
+  at town level; the geocoder's choice may be the wrong one. Exit-level placement
+  (stretch goal) resolves this.

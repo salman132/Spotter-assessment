@@ -180,7 +180,7 @@ opis_id,latitude,longitude,location_source
 1326,35.731488,-77.93075,gazetteer-place
 1333,40.921352,-98.358559,gazetteer-place
 1340,40.149693,-74.707679,gazetteer-place
-1342,39.372316,-75.238721,gazetteer-cousub
+1342,40.88371,-74.30598,geocoder
 1344,41.082067,-74.183061,gazetteer-cousub
 1348,40.003099,-75.035889,gazetteer-place
 1356,35.196782,-107.892371,gazetteer-place
@@ -218,7 +218,7 @@ opis_id,latitude,longitude,location_source
 1560,42.56756,-79.11282,geocoder
 1562,35.776654,-88.356143,gazetteer-place
 1567,41.57259,-93.610243,gazetteer-place
-1579,45.896232,-112.660071,gazetteer-place
+1579,45.96255,-112.53352,gazetteer-cousub
 1582,35.199903,-101.830194,gazetteer-place
 1585,32.321336,-102.551846,gazetteer-place
 1590,41.576735,-87.252878,gazetteer-place
@@ -633,7 +633,7 @@ opis_id,latitude,longitude,location_source
 5057,39.743977,-94.232367,gazetteer-place
 5060,35.216992,-114.010529,gazetteer-place
 5064,31.691221,-89.14829,gazetteer-place
-5079,37.202861,-93.116892,gazetteer-cousub
+5079,39.9381,-91.52377,geocoder
 5085,39.476877,-80.149089,gazetteer-place
 5111,31.307305,-89.317434,gazetteer-place
 5117,39.971672,-86.371739,gazetteer-place
@@ -823,7 +823,7 @@ opis_id,latitude,longitude,location_source
 6308,38.215248,-85.346854,gazetteer-place
 6309,34.373579,-92.82125,gazetteer-place
 6310,27.471396,-81.451568,gazetteer-place
-6315,37.202861,-93.116892,gazetteer-cousub
+6315,39.9381,-91.52377,geocoder
 6318,34.710206,-97.224027,gazetteer-place
 6326,36.923644,-97.335815,gazetteer-place
 6327,35.97068,-83.94927,gazetteer-place
@@ -888,7 +888,7 @@ opis_id,latitude,longitude,location_source
 6744,48.236125,-101.277533,gazetteer-place
 6745,30.415418,-91.4394,gazetteer-place
 6755,34.781752,-92.235057,gazetteer-place
-6760,44.318369,-73.581246,gazetteer-cousub
+6760,43.755176,-75.411804,geocoder
 6765,32.901114,-80.676828,gazetteer-place
 6806,40.521313,-75.777288,gazetteer-place
 6810,37.760417,-77.472414,gazetteer-place
@@ -1210,7 +1210,7 @@ opis_id,latitude,longitude,location_source
 10065,33.674529,-94.126627,gazetteer-place
 10077,35.149554,-90.199266,gazetteer-place
 10085,32.786351,-115.560206,gazetteer-place
-10101,33.365531,-82.073422,gazetteer-place
+10101,33.444391,-82.022096,gazetteer-cousub
 10104,33.375833,-84.777324,gazetteer-place
 10109,42.0343,-92.906266,gazetteer-place
 10110,43.586441,-116.56389,gazetteer-place
@@ -1348,7 +1348,7 @@ opis_id,latitude,longitude,location_source
 52414,48.170372,-122.144553,gazetteer-place
 52421,41.141959,-78.806947,gazetteer-place
 52422,44.8892,-91.90957,gazetteer-place
-52423,45.896232,-112.660071,gazetteer-place
+52423,45.96255,-112.53352,gazetteer-cousub
 52426,34.377019,-86.909547,gazetteer-place
 52427,39.56477,-119.189433,gazetteer-place
 52428,33.99013,-81.099354,gazetteer-place
@@ -1432,7 +1432,7 @@ opis_id,latitude,longitude,location_source
 52598,40.200888,-76.729183,gazetteer-place
 52599,40.20173,-76.02103,gazetteer-place
 52601,34.781752,-92.235057,gazetteer-place
-52602,40.521376,-78.421656,gazetteer-place
+52602,40.52174,-78.42501,geocoder
 52603,47.452851,-99.131033,gazetteer-place
 52605,41.417833,-87.749894,gazetteer-place
 52607,36.06332,-87.368842,gazetteer-place
@@ -1618,7 +1618,6 @@ opis_id,latitude,longitude,location_source
 61004,42.097106,-72.054995,gazetteer-place
 61006,42.267441,-71.617492,gazetteer-place
 61019,38.457629,-75.755482,gazetteer-place
-61021,35.61091,-88.87673,geocoder
 61028,43.590062,-83.888421,gazetteer-place
 61030,42.307541,-83.485775,gazetteer-cousub
 61032,43.826006,-84.761755,gazetteer-place
@@ -1735,7 +1734,7 @@ opis_id,latitude,longitude,location_source
 61879,44.392923,-89.826749,gazetteer-place
 61880,44.392923,-89.826749,gazetteer-place
 61968,34.196507,-97.131848,gazetteer-place
-62008,41.126731,-76.309451,gazetteer-place
+62008,40.412972,-76.480726,gazetteer-place
 62075,37.76067,-100.017863,gazetteer-place
 62097,35.578981,-92.455735,gazetteer-place
 62211,40.228945,-104.072806,gazetteer-place
@@ -1876,7 +1875,7 @@ opis_id,latitude,longitude,location_source
 63642,35.228811,-92.383563,gazetteer-place
 63648,33.439611,-84.148899,gazetteer-place
 63649,31.038226,-82.742081,gazetteer-place
-63651,33.949597,-83.370088,gazetteer-place
+63651,33.927979,-83.353823,gazetteer-cousub
 63652,42.462193,-91.903152,gazetteer-place
 63653,42.079237,-110.951898,gazetteer-place
 63661,34.955752,-89.841153,gazetteer-place
@@ -1931,7 +1930,7 @@ opis_id,latitude,longitude,location_source
 63753,34.499792,-84.933058,gazetteer-place
 63754,39.6023,-79.70783,geocoder
 63755,35.413179,-94.508525,gazetteer-place
-63756,33.365531,-82.073422,gazetteer-place
+63756,33.444391,-82.022096,gazetteer-cousub
 63759,36.696535,-94.957463,gazetteer-place
 63760,29.578681,-90.708023,gazetteer-place
 63761,45.199238,-93.689526,gazetteer-place
@@ -2010,7 +2009,7 @@ opis_id,latitude,longitude,location_source
 63966,41.088193,-85.142791,gazetteer-place
 63972,41.722822,-85.425486,gazetteer-place
 63977,38.200084,-86.350105,gazetteer-place
-63978,39.264887,-87.119306,gazetteer-place
+63978,41.670559,-85.708679,gazetteer-place
 63979,30.137444,-91.95583,gazetteer-place
 63988,37.533095,-95.822348,gazetteer-place
 63990,39.761058,-94.927518,gazetteer-place
@@ -2022,7 +2021,6 @@ opis_id,latitude,longitude,location_source
 64003,37.403758,-86.873606,gazetteer-place
 64016,37.21741,-86.700155,gazetteer-place
 64020,31.293449,-92.470189,gazetteer-place
-64021,31.174429,-90.804442,geocoder
 64028,29.951114,-91.99171,gazetteer-place
 64029,30.015211,-90.820234,gazetteer-place
 64030,29.858697,-90.00329,gazetteer-place
@@ -2352,7 +2350,7 @@ opis_id,latitude,longitude,location_source
 65075,43.633157,-70.185305,gazetteer-place
 65083,42.173456,-83.19838,gazetteer-place
 65084,44.24594,-85.431125,gazetteer-place
-65086,42.459559,-86.198229,gazetteer-cousub
+65086,42.767206,-82.672111,geocoder
 65088,46.633833,-87.83956,gazetteer-cousub
 65091,42.313057,-83.211488,gazetteer-place
 65092,42.313057,-83.211488,gazetteer-place
@@ -2466,7 +2464,6 @@ opis_id,latitude,longitude,location_source
 65527,39.79067,-77.726674,gazetteer-place
 65530,40.28001,-76.644328,gazetteer-place
 65532,41.105235,-77.488485,gazetteer-place
-65533,40.3217,-79.863158,gazetteer-place
 65537,40.470561,-78.834011,gazetteer-place
 65538,40.623705,-79.726152,gazetteer-place
 65549,40.754917,-75.262935,gazetteer-place
@@ -2710,7 +2707,6 @@ opis_id,latitude,longitude,location_source
 66300,35.461332,-89.401373,gazetteer-place
 66301,44.212338,-88.427357,gazetteer-place
 66303,44.913348,-89.621478,gazetteer-place
-66307,31.174429,-90.804442,geocoder
 66310,40.153808,-79.741667,gazetteer-place
 66313,36.7568,-89.567477,gazetteer-place
 66314,41.966485,-83.669417,gazetteer-place
@@ -2799,7 +2795,6 @@ opis_id,latitude,longitude,location_source
 66507,45.887164,-84.731707,gazetteer-place
 66508,41.664071,-83.581861,gazetteer-place
 66509,40.740679,-84.112091,gazetteer-place
-66512,39.57738,-123.77474,geocoder
 66513,44.273789,-84.236589,gazetteer-place
 66514,30.992155,-83.377258,gazetteer-place
 66516,31.1248,-83.425485,gazetteer-place
@@ -2830,13 +2825,11 @@ opis_id,latitude,longitude,location_source
 66573,37.690638,-97.345836,gazetteer-place
 66579,42.306836,-73.250736,gazetteer-place
 66582,38.964259,-112.338671,gazetteer-place
-66584,36.6758,-114.62082,geocoder
 66586,42.891607,-75.38022,gazetteer-cousub
 66588,43.727072,-98.042192,gazetteer-place
 66594,32.535471,-82.928807,gazetteer-place
 66595,42.133935,-71.968025,gazetteer-cousub
 66597,32.582227,-82.159379,gazetteer-place
-66598,37.036679,-95.620886,geocoder
 66601,40.549986,-85.66042,gazetteer-place
 66603,43.592908,-96.583769,gazetteer-place
 66604,41.610876,-86.714837,gazetteer-place
@@ -3052,7 +3045,6 @@ opis_id,latitude,longitude,location_source
 67070,36.1718,-86.785002,gazetteer-place
 67071,38.813086,-90.092073,gazetteer-place
 67073,40.924332,-80.146883,gazetteer-place
-67075,31.174429,-90.804442,geocoder
 67076,30.474329,-90.959027,gazetteer-place
 67077,30.137444,-91.95583,gazetteer-place
 67078,30.474329,-90.959027,gazetteer-place
@@ -3251,7 +3243,7 @@ opis_id,latitude,longitude,location_source
 67426,37.848067,-99.754714,gazetteer-place
 67427,36.916934,-89.333912,gazetteer-place
 67428,40.58379,-74.227457,gazetteer-place
-67429,39.660224,-74.969195,gazetteer-cousub
+67429,40.31678,-74.41626,geocoder
 67431,42.070359,-94.864643,gazetteer-place
 67432,28.112817,-81.616537,gazetteer-place
 67434,39.743977,-94.232367,gazetteer-place
@@ -3476,9 +3468,9 @@ opis_id,latitude,longitude,location_source
 68020,30.280699,-82.125634,gazetteer-place
 68026,41.101654,-87.86369,gazetteer-place
 68029,34.913616,-85.121393,gazetteer-place
-68030,33.365531,-82.073422,gazetteer-place
+68030,33.444391,-82.022096,gazetteer-cousub
 68031,41.721028,-88.358114,gazetteer-place
-68033,33.365531,-82.073422,gazetteer-place
+68033,33.444391,-82.022096,gazetteer-cousub
 68036,42.831098,-70.847109,gazetteer-place
 68040,41.692081,-85.962567,gazetteer-place
 68043,39.339519,-76.428702,gazetteer-place
@@ -3530,7 +3522,7 @@ opis_id,latitude,longitude,location_source
 68178,32.272456,-90.091827,gazetteer-place
 68179,33.896187,-89.00349,gazetteer-place
 68180,40.95047,-75.972509,gazetteer-place
-68185,41.126731,-76.309451,gazetteer-place
+68185,40.412972,-76.480726,gazetteer-place
 68188,41.876143,-75.726561,gazetteer-place
 68189,35.495406,-85.008652,gazetteer-place
 68191,40.508052,-78.401114,gazetteer-place
@@ -3908,7 +3900,6 @@ opis_id,latitude,longitude,location_source
 69123,34.767914,-96.669114,gazetteer-place
 69124,27.426112,-80.342488,gazetteer-place
 69125,41.73147,-92.444886,gazetteer-place
-69127,31.174429,-90.804442,geocoder
 69128,44.301067,-84.749865,gazetteer-place
 69132,31.194112,-101.453406,gazetteer-place
 69133,32.729089,-103.160588,gazetteer-place
@@ -3977,7 +3968,7 @@ opis_id,latitude,longitude,location_source
 69233,39.340502,-82.996102,gazetteer-place
 69234,46.774458,-92.134135,gazetteer-place
 69235,46.692119,-92.080356,gazetteer-place
-69236,44.819561,-91.436434,gazetteer-place
+69236,44.514416,-88.32734,gazetteer-place
 69237,42.883895,-88.203596,gazetteer-place
 69238,43.772182,-88.440264,gazetteer-place
 69239,34.718502,-87.702586,gazetteer-place
@@ -4183,7 +4174,7 @@ opis_id,latitude,longitude,location_source
 69630,32.035341,-93.699665,gazetteer-place
 69632,34.69772,-86.67667,gazetteer-place
 69633,31.590195,-106.228679,gazetteer-place
-69636,39.480683,-90.486766,gazetteer-place
+69636,41.307347,-88.145996,geocoder
 69637,41.920346,-88.133223,gazetteer-place
 69643,27.755616,-98.065812,gazetteer-place
 69646,33.667507,-114.217041,gazetteer-place
@@ -4278,7 +4269,7 @@ opis_id,latitude,longitude,location_source
 69798,39.836219,-99.891596,gazetteer-place
 69799,35.024236,-110.709331,gazetteer-place
 69800,42.102567,-102.876188,gazetteer-place
-69801,39.15306,-119.747368,gazetteer-place
+69801,39.15306,-119.747368,gazetteer-cousub
 69803,41.422789,-88.262954,gazetteer-place
 69804,43.066141,-88.244465,gazetteer-place
 69809,45.332212,-93.566528,gazetteer-place
@@ -4643,7 +4634,7 @@ opis_id,latitude,longitude,location_source
 70343,48.170372,-122.144553,gazetteer-place
 70344,45.568215,-93.590254,gazetteer-place
 70345,42.767049,-86.098572,gazetteer-place
-70346,41.438464,-92.171718,gazetteer-place
+70346,42.462423,-93.818201,gazetteer-place
 70349,35.97453,-83.62684,geocoder
 70350,25.989404,-97.480625,gazetteer-place
 70351,42.009503,-111.802183,gazetteer-place
@@ -4693,7 +4684,7 @@ opis_id,latitude,longitude,location_source
 70427,32.012457,-81.194157,gazetteer-place
 70428,31.594574,-81.895699,gazetteer-place
 70429,31.1248,-83.425485,gazetteer-place
-70430,33.365531,-82.073422,gazetteer-place
+70430,33.444391,-82.022096,gazetteer-cousub
 70431,42.487149,-95.542877,gazetteer-place
 70432,41.507025,-87.870966,gazetteer-place
 70433,41.619669,-88.226924,gazetteer-place
@@ -4704,7 +4695,7 @@ opis_id,latitude,longitude,location_source
 70439,32.550848,-92.921373,gazetteer-place
 70440,42.492904,-83.025001,gazetteer-place
 70441,38.762394,-93.72533,gazetteer-place
-70442,39.15306,-119.747368,gazetteer-place
+70442,39.15306,-119.747368,gazetteer-cousub
 70443,32.473884,-90.130865,gazetteer-place
 70445,46.139704,-98.087123,gazetteer-place
 70446,32.286235,-104.097756,gazetteer-place
@@ -4712,7 +4703,7 @@ opis_id,latitude,longitude,location_source
 70448,43.232432,-76.14482,gazetteer-place
 70450,43.368207,-73.673872,gazetteer-cousub
 70452,33.038996,-115.622441,gazetteer-place
-70453,35.848331,-94.653261,gazetteer-place
+70453,33.936172,-97.124716,gazetteer-place
 70454,41.71258,-76.47466,geocoder
 70455,40.571174,-77.39514,gazetteer-place
 70456,39.831886,-77.90289,gazetteer-place
@@ -4977,9 +4968,9 @@ opis_id,latitude,longitude,location_source
 70832,39.574341,-119.715154,gazetteer-place
 70833,39.549097,-119.849907,gazetteer-place
 70845,39.574341,-119.715154,gazetteer-place
-70855,39.15306,-119.747368,gazetteer-place
+70855,39.15306,-119.747368,gazetteer-cousub
 70858,32.198998,-86.344383,gazetteer-cousub
-70859,39.15306,-119.747368,gazetteer-place
+70859,39.15306,-119.747368,gazetteer-cousub
 70860,40.838111,-115.767809,gazetteer-place
 70864,39.549097,-119.849907,gazetteer-place
 70870,41.868088,-103.662035,gazetteer-place
@@ -5021,13 +5012,11 @@ opis_id,latitude,longitude,location_source
 70908,38.816495,-76.75367,gazetteer-place
 70909,38.942368,-76.92591,gazetteer-place
 70910,39.300032,-76.610476,gazetteer-place
-70912,43.79919,-84.48584,geocoder
 70913,39.083666,-77.155585,gazetteer-place
 70914,38.876679,-76.907559,gazetteer-place
 70915,39.300032,-76.610476,gazetteer-place
 70916,35.871038,-114.6145,geocoder
 70917,38.375198,-75.586555,gazetteer-place
-70918,43.79919,-84.48584,geocoder
 70919,39.670017,-75.566519,gazetteer-place
 70920,39.156271,-76.606996,gazetteer-place
 70921,38.750917,-76.902669,gazetteer-place
@@ -5129,12 +5118,12 @@ opis_id,latitude,longitude,location_source
 71029,41.873844,-88.015491,gazetteer-place
 71030,32.465936,-111.135405,gazetteer-place
 71032,39.4737,-118.7779,gazetteer-place
-71033,39.15306,-119.747368,gazetteer-place
+71033,39.15306,-119.747368,gazetteer-cousub
 71034,37.683847,-113.095566,gazetteer-place
 71036,38.468783,-107.858959,gazetteer-place
 71037,41.137115,-77.453239,gazetteer-place
 71039,41.192553,-80.967979,gazetteer-place
-71042,39.15306,-119.747368,gazetteer-place
+71042,39.15306,-119.747368,gazetteer-cousub
 71046,39.140183,-84.505829,gazetteer-place
 71047,34.423271,-112.240747,gazetteer-place
 71050,41.945386,-85.629548,gazetteer-place
@@ -5162,7 +5151,7 @@ opis_id,latitude,longitude,location_source
 71077,46.88376,-96.097961,gazetteer-place
 71079,31.84778,-106.431106,gazetteer-place
 71080,42.56756,-79.11282,geocoder
-71083,33.365531,-82.073422,gazetteer-place
+71083,33.444391,-82.022096,gazetteer-cousub
 71084,36.127949,-95.902316,gazetteer-place
 71085,40.104708,-84.62145,gazetteer-place
 71086,41.894469,-88.221121,gazetteer-place
@@ -5182,7 +5171,7 @@ opis_id,latitude,longitude,location_source
 71104,33.005836,-80.179306,gazetteer-place
 71105,36.789566,-98.664877,gazetteer-place
 71106,37.690638,-97.345836,gazetteer-place
-71107,42.979972,-93.18718,gazetteer-place
+71107,42.398125,-94.62887,gazetteer-place
 71108,29.765163,-94.678502,gazetteer-place
 71109,45.694035,-90.40142,gazetteer-place
 71110,43.189405,-88.72891,gazetteer-place
@@ -5192,7 +5181,7 @@ opis_id,latitude,longitude,location_source
 71114,38.11319,-77.40887,geocoder
 71115,38.676621,-87.509956,gazetteer-place
 71116,32.763494,-94.350835,gazetteer-place
-71117,33.365531,-82.073422,gazetteer-place
+71117,33.444391,-82.022096,gazetteer-cousub
 71118,42.425559,-89.009455,gazetteer-place
 71119,32.105635,-81.256032,gazetteer-place
 71120,33.091279,-82.01429,gazetteer-place
@@ -5509,7 +5498,7 @@ opis_id,latitude,longitude,location_source
 71506,43.401476,-95.743031,gazetteer-place
 71509,44.430445,-72.008582,gazetteer-place
 71510,38.194966,-84.865877,gazetteer-place
-71511,33.949597,-83.370088,gazetteer-place
+71511,33.927979,-83.353823,gazetteer-cousub
 71512,28.472818,-81.320242,gazetteer-place
 71514,31.87136,-106.673424,gazetteer-place
 71515,38.314205,-88.91747,gazetteer-place
@@ -5563,7 +5552,7 @@ opis_id,latitude,longitude,location_source
 71586,42.138944,-73.797118,gazetteer-cousub
 71590,36.365411,-104.600218,gazetteer-place
 71592,36.874408,-95.094399,gazetteer-place
-71594,39.264887,-87.119306,gazetteer-place
+71594,41.670559,-85.708679,gazetteer-place
 71595,39.710208,-91.394044,gazetteer-place
 71596,33.37065,-105.22637,geocoder
 71597,34.066414,-102.524194,gazetteer-place
@@ -5939,7 +5928,7 @@ opis_id,latitude,longitude,location_source
 72143,39.751215,-99.320973,gazetteer-place
 72144,36.976832,-86.433661,gazetteer-place
 72145,33.090996,-84.339467,gazetteer-place
-72146,41.126731,-76.309451,gazetteer-place
+72146,40.412972,-76.480726,gazetteer-place
 72148,32.469731,-100.011096,gazetteer-place
 72149,37.29101,-77.298944,gazetteer-place
 72150,30.137746,-94.404277,gazetteer-place
@@ -6025,13 +6014,13 @@ opis_id,latitude,longitude,location_source
 72279,41.885751,-91.057925,gazetteer-place
 72281,39.42029,-76.296846,gazetteer-place
 72282,40.848711,-73.852939,gazetteer-cousub
-72285,32.347445,-84.788021,gazetteer-place
+72285,32.272544,-84.748796,gazetteer-cousub
 72287,36.105811,-97.898615,gazetteer-place
 72288,41.664071,-83.581861,gazetteer-place
 72289,30.123528,-93.754548,gazetteer-place
 72290,30.839422,-83.978781,gazetteer-place
 72291,30.194189,-82.917342,gazetteer-cousub
-72292,28.498283,-81.548243,gazetteer-place
+72292,30.017687,-82.34336,gazetteer-place
 72293,30.794456,-85.22841,gazetteer-place
 72294,44.924538,-73.119353,gazetteer-place
 72295,29.969288,-94.001714,gazetteer-place
@@ -6194,7 +6183,6 @@ opis_id,latitude,longitude,location_source
 72544,44.09965,-102.838283,gazetteer-place
 72546,36.763259,-90.413953,gazetteer-place
 72548,33.907406,-94.822174,gazetteer-place
-72550,36.6758,-114.62082,geocoder
 72551,40.530692,-97.597135,gazetteer-place
 72552,42.782846,-112.854211,gazetteer-place
 72553,40.867068,-82.315152,gazetteer-place
@@ -6554,7 +6542,7 @@ opis_id,latitude,longitude,location_source
 73029,31.383111,-97.210204,gazetteer-place
 73030,42.265448,-88.887758,gazetteer-place
 73031,30.998809,-94.827486,gazetteer-place
-73032,33.365531,-82.073422,gazetteer-place
+73032,33.444391,-82.022096,gazetteer-cousub
 73033,35.547853,-100.96503,gazetteer-place
 73035,31.84778,-106.431106,gazetteer-place
 73036,41.594705,-109.220921,gazetteer-place
