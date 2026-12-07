@@ -132,3 +132,100 @@ def test_single_flight_computes_once_for_concurrent_callers() -> None:
         thread.join()
     assert computed == [1]
     assert results == ["value"] * 4
+
+
+def test_waiter_computes_promptly_when_the_holder_fails() -> None:
+    flight = SingleFlight(guard(), poll_s=0.01, wait_s=2.0)
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:test:1:public:failing"
+    holder_started = threading.Event()
+    results: list[str] = []
+
+    def failing() -> str:
+        holder_started.set()
+        time.sleep(0.05)
+        raise RuntimeError("provider down")
+
+    def holder() -> None:
+        with pytest.raises(RuntimeError):
+            flight.run(key, read=lambda: None, compute=failing)
+
+    thread = threading.Thread(target=holder)
+    thread.start()
+    holder_started.wait()
+    started = time.monotonic()
+    results.append(flight.run(key, read=lambda: None, compute=lambda: "computed"))
+    thread.join()
+    assert results == ["computed"]
+    assert time.monotonic() - started < 0.5
+
+
+def test_waiter_times_out_and_computes_itself() -> None:
+    flight = SingleFlight(guard(), poll_s=0.01, wait_s=0.1)
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:test:1:public:stuck"
+    get_redis().set(f"lock:{key}", "someone-else", px=5000)
+    assert flight.run(key, read=lambda: None, compute=lambda: "mine") == "mine"
+    assert get_redis().get(f"lock:{key}") == b"someone-else"  # never deletes another owner's lock
+
+
+def test_corrupt_cached_route_is_treated_as_a_miss_and_replaced() -> None:
+    routing = FakeRouting(straight_route(10, CHICAGO, DENVER))
+    cached = CachingRoutingProvider(routing, guard(), SingleFlight(guard()))
+    cached.route(CHICAGO, DENVER)
+    (key,) = prefixed_keys()
+    get_redis().set(key, b"{not json", ex=60)
+    assert cached.route(CHICAGO, DENVER) is not None
+    assert len(routing.calls) == 2
+    assert cached.route(CHICAGO, DENVER) is not None
+    assert len(routing.calls) == 2  # the corrupt entry was overwritten
+
+
+def test_corrupt_representation_is_a_miss() -> None:
+    store = CachingRepresentationStore(guard())
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:route-plans:1:public:corrupt"
+    get_redis().hset(key, mapping={"body": b"{}"})  # missing etag and last_modified
+    get_redis().expire(key, 60)
+    assert store.get(key) is None
+
+
+def test_wrong_type_errors_do_not_open_the_breaker() -> None:
+    breaker = CircuitBreaker(3, 15.0)
+    store = CachingRepresentationStore(CacheGuard(breaker))
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:route-plans:1:public:wrongtype"
+    get_redis().set(key, "a string, not a hash", ex=60)
+    for _ in range(5):
+        assert store.get(key) is None
+    assert breaker.state == "closed"
+
+
+def test_unexpected_exception_during_trial_does_not_disable_the_cache() -> None:
+    now = [0.0]
+    breaker = CircuitBreaker(1, 15.0, clock=lambda: now[0])
+    breaker.record_failure()
+    now[0] = 16.0
+    cache_guard = CacheGuard(breaker)
+    with pytest.raises(ZeroDivisionError):
+        cache_guard.run("x", lambda r: 1 / 0)
+    now[0] = 32.0
+    assert breaker.allow()
+
+
+def test_polling_reads_are_not_counted_as_misses() -> None:
+    from apps.core.cache import CACHE_EVENTS
+
+    store = CachingRepresentationStore(guard())
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:route-plans:1:public:counting"
+    misses = CACHE_EVENTS.labels("route-plans", "miss")
+    before = misses._value.get()
+    store.get(key)
+    for _ in range(5):
+        store.peek(key)
+    assert misses._value.get() - before == 1
+
+
+def test_representation_key_includes_the_representation_version(settings: Any) -> None:
+    from apps.route_plans.api.representation import request_key
+    from tests.unit.route_plans.plans import QUERY
+
+    before = request_key(QUERY, 1)
+    settings.REPRESENTATION_VERSION = 2
+    assert request_key(QUERY, 1) != before
