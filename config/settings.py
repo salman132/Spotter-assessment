@@ -69,7 +69,7 @@ DATABASES = {
         "OPTIONS": {
             "pool": True,
             "connect_timeout": 3,
-            "options": "-c statement_timeout=2000",
+            "options": "-c statement_timeout=2000 -c jit=off",
         },
     }
 }

@@ -30,6 +30,30 @@ compared in the design spec §3.1.
 
 ## Evidence
 
-The `EXPLAIN (ANALYZE, BUFFERS)` output for a coast-to-coast route is added here by the
-branch that implements the query, showing an index scan on the GiST index and the measured
-execution time against the 50 ms budget (02 §8).
+Measured 2026-12-07 on the full dataset (6,626 stations, PostgreSQL 17 + PostGIS 3.7,
+Apple Silicon, Docker), with a real `driving-hgv` route San Francisco → New York
+(2,906.7 miles, 20,591 vertices, simplified at 100 m to 1,709 vertices / 1,708 segments),
+corridor 10 miles:
+
+```
+Unique  (actual time=…  rows=470 loops=1)
+  ->  Sort  (Sort Key: s.id, st_distance(...))  Sort Method: quicksort  Memory: 1007kB
+        ->  Nested Loop  (rows=6202 loops=1)
+              ->  Function Scan on st_dumpsegments dump  (rows=1708 loops=1)
+              ->  Index Scan using fuel_stations_location_gist on fuel_stations s
+                    (actual time=0.009..0.016 rows=4 loops=1708)
+                    Index Cond: (location && _st_expand((dump.geom)::geography, '16093.44'))
+                    Filter: st_dwithin(location, (dump.geom)::geography, '16093.44', true)
+                    Buffers: shared hit=10822
+Planning Time: 0.689 ms
+Execution Time: 46.357 ms
+```
+
+- The GiST index is used once per segment (about 4 rows each); all pages come from memory.
+- 470 candidate stations for the longest US route.
+- PostgreSQL JIT compilation added ~7 ms (53.1 ms → 46.4 ms) with no benefit for this
+  query, so application sessions set `jit=off` (`config/settings.py`, tested).
+- End to end through the repository (transfer + mapping): p50 53 ms, p95 60 ms for this
+  worst-case route. Shorter routes have proportionally fewer segments.
+- Python preparation on the same route: polyline decode 30 ms, Douglas–Peucker 114 ms
+  (cold path only; cached afterwards).
