@@ -3,17 +3,21 @@
 from datetime import UTC, datetime
 from typing import Final
 
+from django.conf import settings
 from django.http import HttpResponse
 from django.utils.http import http_date, parse_http_date_safe
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
 from apps.core.context import set_cache_outcome
+from apps.core.timing import current_timings
+from apps.route_plans.api.representation import with_debug_trace
 from apps.route_plans.api.schema import ROUTE_PLAN_SCHEMA
 from apps.route_plans.api.serializers import RoutePlanQuerySerializer
 from apps.route_plans.container import build_representation_service
 
 CACHE_CONTROL: Final = "public, max-age=300, must-revalidate"
+NO_STORE: Final = "no-store"
 VARY: Final = "Accept, Accept-Encoding"
 
 
@@ -35,13 +39,17 @@ class RoutePlanView(APIView):
         set_cache_outcome(result.cache)
 
         representation = result.representation
-        if result.not_modified:
+        debug = settings.DEBUG_TRACE_ENABLED and request.headers.get("X-Debug-Trace") == "true"
+        if result.not_modified and not debug:
             response = HttpResponse(status=304)
+        elif debug:
+            body = with_debug_trace(representation.body, current_timings().as_trace())
+            response = HttpResponse(body, content_type="application/json")
         else:
             response = HttpResponse(representation.body, content_type="application/json")
         response["ETag"] = representation.etag
         response["Last-Modified"] = http_date(representation.last_modified.timestamp())
-        response["Cache-Control"] = CACHE_CONTROL
+        response["Cache-Control"] = NO_STORE if debug else CACHE_CONTROL
         response["Vary"] = VARY
         response["X-Resource-Version"] = str(result.dataset_version)
         response["X-Cache"] = result.cache

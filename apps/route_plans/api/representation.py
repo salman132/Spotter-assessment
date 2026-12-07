@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Final, Literal, Protocol
 from urllib.parse import urlencode
 
+import orjson
 from django.conf import settings
 
 from apps.core.cache import CacheUnavailableError, cache_key
@@ -260,6 +261,13 @@ class RoutePlanRenderer:
         return dumps(
             success_body(SUCCESS_MESSAGE, data, meta, {"self": f"{API_PATH}?{query_string}"})
         )
+
+
+def with_debug_trace(body: bytes, trace: Sequence[dict[str, object]]) -> bytes:
+    """The same representation with meta.trace added (01 §12). Data and key order unchanged."""
+    document = orjson.loads(body)
+    document["meta"]["trace"] = list(trace)
+    return dumps(document)
 
 
 def _etag_matches(header: str, etag: str) -> bool:
