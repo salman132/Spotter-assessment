@@ -156,6 +156,10 @@ class SingleFlight:
             if value is not None:
                 return value
             if not self._lock_held(lock_key):
+                # The holder finished between our read and the lock check: read once more.
+                value = read()
+                if value is not None:
+                    return value
                 LOCK_EVENTS.labels("released_without_value").inc()
                 return compute()  # the holder failed; do not keep waiting
         LOCK_EVENTS.labels("timeout").inc()

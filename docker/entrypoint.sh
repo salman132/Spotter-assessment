@@ -2,13 +2,8 @@
 # Wait for PostgreSQL, apply migrations, load (or re-verify) reference data, then serve.
 set -euo pipefail
 
-for attempt in $(seq 1 30); do
-  if python manage.py check --database default --fail-level ERROR >/dev/null 2>&1; then
-    break
-  fi
-  echo "waiting for the database (${attempt}/30)"
-  sleep 2
-done
+# Opens a real connection; exits non-zero (stopping the container) if PostgreSQL never answers.
+python manage.py wait_for_database --attempts=30 --interval=2
 
 python manage.py migrate --noinput
 # Idempotent: imports only when the files changed, and always re-mirrors the dataset version.

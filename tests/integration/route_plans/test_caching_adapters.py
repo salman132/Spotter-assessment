@@ -229,3 +229,29 @@ def test_representation_key_includes_the_representation_version(settings: Any) -
     before = request_key(QUERY, 1)
     settings.REPRESENTATION_VERSION = 2
     assert request_key(QUERY, 1) != before
+
+
+def test_waiter_returns_the_value_written_just_before_the_lock_was_released() -> None:
+    # Race: the waiter reads (nothing yet), the holder writes and releases, then the waiter
+    # sees no lock. It must re-read and return the value instead of computing again.
+    flight = SingleFlight(guard(), poll_s=0.001, wait_s=1.0)
+    key = f"{settings.CACHE_KEY_PREFIX}:v1:test:1:public:race"
+    lock = f"lock:{key}"
+    get_redis().set(lock, "holder", px=5000)
+    reads: list[int] = []
+
+    def read() -> str | None:
+        reads.append(1)
+        if len(reads) == 1:
+            get_redis().delete(lock)  # the holder finishes right after this read
+            return None
+        return "value"
+
+    computed: list[int] = []
+
+    def compute() -> str:
+        computed.append(1)
+        return "again"
+
+    assert flight.run(key, read=read, compute=compute) == "value"
+    assert computed == []
