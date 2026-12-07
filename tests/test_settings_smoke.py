@@ -11,3 +11,21 @@ def test_service_name_and_versions_are_configured() -> None:
 
 def test_django_system_checks_pass() -> None:
     call_command("check", fail_level="WARNING")
+
+
+def test_production_refuses_the_development_secret_key() -> None:
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "ENVIRONMENT": "production", "DJANGO_SETTINGS_MODULE": "config.settings"}
+    env.pop("DJANGO_SECRET_KEY", None)
+    result = subprocess.run(
+        [sys.executable, "-c", "import django; django.setup()"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "DJANGO_SECRET_KEY" in result.stderr

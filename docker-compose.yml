@@ -40,6 +40,37 @@ services:
       timeout: 3s
       retries: 20
 
+  web:
+    build: .
+    image: route-planner:latest
+    environment:
+      ENVIRONMENT: production
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-secret-change-me}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-route_planner}
+      POSTGRES_USER: ${POSTGRES_USER:-route_planner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-route_planner}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-route_planner}@redis:6379/0
+      ORS_API_KEY: ${ORS_API_KEY:-}
+      ORS_BASE_URL: ${ORS_BASE_URL:-https://api.heigit.org}
+      ORS_PROFILE: ${ORS_PROFILE:-driving-hgv}
+      DEBUG_TRACE_ENABLED: ${DEBUG_TRACE_ENABLED:-false}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Stand-in for the routing provider; used by CI: docker compose --profile stub up
+  ors-stub:
+    build: tests/e2e/ors_stub
+    profiles: ["stub"]
+
 volumes:
   db-data:
   redis-data:

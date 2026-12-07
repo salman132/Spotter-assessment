@@ -6,6 +6,8 @@ Every value comes from the environment, with safe defaults for local development
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -21,7 +23,10 @@ SERVICE_NAME = "route-planner"
 ENVIRONMENT = env("ENVIRONMENT", "development")
 DEBUG = ENVIRONMENT == "development"
 
-SECRET_KEY = env("DJANGO_SECRET_KEY", "development-only-secret-key-change-me")
+DEVELOPMENT_SECRET_KEY = "development-only-secret-key-change-me"  # noqa: S105  # dev only
+SECRET_KEY = env("DJANGO_SECRET_KEY", DEVELOPMENT_SECRET_KEY)
+if ENVIRONMENT == "production" and SECRET_KEY == DEVELOPMENT_SECRET_KEY:
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in production.")
 ALLOWED_HOSTS = [host.strip() for host in env("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")]
 
 INSTALLED_APPS = [
