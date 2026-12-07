@@ -1,7 +1,14 @@
 (function () {
   "use strict";
+  var DRIVE_MS = 6000;
+  var PAUSE_MS = 900;
+  var USA_CENTER = [39.5, -98.35];
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var params = new URLSearchParams(window.location.search);
   var status = document.getElementById("status");
+  var replay = document.getElementById("replay");
+  var progress = document.getElementById("progress");
+  var stepsList = document.getElementById("steps");
   var form = document.getElementById("plan-form");
   form.start.value = params.get("start") || "";
   form.finish.value = params.get("finish") || "";
@@ -21,35 +28,33 @@
       list.appendChild(fragment);
     })
     .catch(function () { /* suggestions are optional */ });
-  if (!params.get("start") || !params.get("finish")) {
-    status.textContent = "Enter a start and a finish in the USA (place name or lat,lng).";
-    return;
-  }
-  var map = L.map("map");
+
+  var map = L.map("map", { zoomSnap: 0.25 }).setView(USA_CENTER, 4);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
     attribution: "&copy; OpenStreetMap contributors"
   }).addTo(map);
 
-  function text(tag, value) {
-    var element = document.createElement(tag);
-    element.textContent = value;
-    return element;
+  if (!params.get("start") || !params.get("finish")) {
+    status.textContent = "Enter a start and a finish in the USA (place name or lat,lng).";
+    return;
   }
 
-  var DRIVE_MS = 6000;
-  var PAUSE_MS = 900;
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var replay = document.getElementById("replay");
-  var stepsList = document.getElementById("steps");
-
+  function text(tag, value, className) {
+    var element = document.createElement(tag);
+    element.textContent = value;
+    if (className) { element.className = className; }
+    return element;
+  }
   function money(value) { return "$" + value.toFixed(2); }
   function miles(value) { return value.toLocaleString("en-US", { maximumFractionDigits: 1 }); }
-
+  function hours(value) {
+    var minutes = Math.round(value * 60);
+    return Math.floor(minutes / 60) + " h " + (minutes % 60) + " m";
+  }
   function pin(className, label, size) {
     return L.divIcon({ className: "pin " + className, html: label, iconSize: [size, size] });
   }
-
   function haversine(a, b) {
     var rad = Math.PI / 180;
     var dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
@@ -70,7 +75,30 @@
     })
     .catch(function () { status.textContent = "The route plan could not be loaded."; });
 
+  function summarize(data) {
+    document.getElementById("route-title").textContent = data.start.label + " → " + data.finish.label;
+    var kpis = document.getElementById("kpis");
+    [
+      ["Distance", miles(data.route.distance_miles) + " mi", false],
+      ["Drive time", hours(data.route.duration_hours), false],
+      ["Fuel stops", String(data.summary.stops), false],
+      ["Total fuel cost", money(data.summary.total_fuel_cost), true]
+    ].forEach(function (kpi) {
+      var cell = document.createElement("div");
+      if (kpi[2]) { cell.className = "highlight"; }
+      cell.appendChild(text("dt", kpi[0]));
+      cell.appendChild(text("dd", kpi[1]));
+      kpis.appendChild(cell);
+    });
+    document.getElementById("route-meta").textContent =
+      data.summary.total_gallons + " gal purchased · avg $" + data.summary.average_price_per_gallon +
+      "/gal · " + data.summary.stations_considered + " stations considered · " +
+      data.vehicle.range_miles + " mi range at " + data.vehicle.mpg + " MPG";
+    document.getElementById("summary").hidden = false;
+  }
+
   function draw(data) {
+    summarize(data);
     var line = data.map.geojson.features.filter(function (f) { return f.properties.role === "route"; })[0];
     var path = line.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
     // Cumulative length along the drawn line, so a route mile maps to a point on it.
@@ -78,6 +106,7 @@
     for (var i = 1; i < path.length; i++) { along.push(along[i - 1] + haversine(path[i - 1], path[i])); }
     var total = data.route.distance_miles;
     var scale = along[along.length - 1] / total;
+    var bounds = L.latLngBounds(path);
 
     function pointAt(mile) {
       var target = Math.min(mile * scale, along[along.length - 1]);
@@ -86,65 +115,75 @@
         var mid = (low + high) >> 1;
         if (along[mid] <= target) { low = mid; } else { high = mid; }
       }
-      var span = along[high] - along[low] || 1;
-      var t = (target - along[low]) / span;
-      var point = [path[low][0] + (path[high][0] - path[low][0]) * t,
-        path[low][1] + (path[high][1] - path[low][1]) * t];
-      return { index: low, point: point };
+      var t = (target - along[low]) / (along[high] - along[low] || 1);
+      return {
+        index: low,
+        point: [path[low][0] + (path[high][0] - path[low][0]) * t, path[low][1] + (path[high][1] - path[low][1]) * t]
+      };
     }
 
-    L.polyline(path, { color: "#93c5fd", weight: 4, opacity: 0.7 }).addTo(map);
-    var driven = L.polyline([], { color: "#2563eb", weight: 5 }).addTo(map);
-    map.fitBounds(L.latLngBounds(path), { padding: [30, 30] });
+    L.polyline(path, { color: "#94a3b8", weight: 4, opacity: 0.8 }).addTo(map);
+    var driven = L.polyline([], { color: "#1d4ed8", weight: 5 }).addTo(map);
+    map.invalidateSize();
+    map.fitBounds(bounds, { padding: [40, 40] });
 
     // One entry per step of the journey: start, each fuel stop, finish.
     var steps = [];
-    function popupFor(title, detail) {
+    function addStep(spec) {
       var popup = document.createElement("div");
-      popup.appendChild(text("strong", title));
-      popup.appendChild(text("div", detail));
-      return popup;
-    }
-    function addStep(kind, mile, latlng, icon, badge, title, detail, popupDetail) {
-      var marker = L.marker(latlng, { icon: icon, keyboard: false, zIndexOffset: kind === "stop" ? 500 : 1000 })
-        .bindPopup(popupFor(title, popupDetail)).addTo(map);
+      popup.appendChild(text("strong", spec.name));
+      popup.appendChild(text("div", spec.popup));
+      var marker = L.marker(spec.latlng, {
+        icon: pin("pin-" + spec.kind, spec.badge, spec.kind === "stop" ? 24 : 28),
+        keyboard: false,
+        zIndexOffset: spec.kind === "stop" ? 500 : 1000
+      }).bindPopup(popup).addTo(map);
       var item = document.createElement("li");
-      item.className = "step step-" + kind;
-      var dot = text("span", badge);
-      dot.className = "dot";
+      item.className = "step step-" + spec.kind;
+      var dot = text("span", spec.badge, "dot");
       dot.setAttribute("aria-hidden", "true");
       var button = document.createElement("button");
       button.type = "button";
-      button.appendChild(text("strong", title));
-      button.appendChild(text("small", detail));
+      button.appendChild(text("span", spec.label, "kind"));
+      button.appendChild(text("span", spec.name, "name"));
+      button.appendChild(text("span", spec.detail, "detail"));
+      if (spec.amount) { button.appendChild(text("span", spec.amount, "amount")); }
       item.appendChild(dot);
       item.appendChild(button);
       stepsList.appendChild(item);
-      var step = { kind: kind, mile: mile, marker: marker, item: item, cost: 0 };
+      var step = { kind: spec.kind, mile: spec.mile, cost: spec.cost || 0, marker: marker, item: item };
       button.addEventListener("click", function () { focusStep(step); });
       marker.on("click", function () { focusStep(step); });
       steps.push(step);
-      return step;
     }
 
-    addStep("start", 0, [data.start.lat, data.start.lng], pin("pin-start", "A", 28), "A",
-      data.start.label, "Mile 0 · starts with " + data.vehicle.start_fuel_gallons + " gal",
-      "Start · " + data.vehicle.start_fuel_gallons + " gal in the tank");
+    addStep({
+      kind: "start", badge: "A", label: "Start · mile 0", mile: 0,
+      latlng: [data.start.lat, data.start.lng], name: data.start.label,
+      detail: data.vehicle.start_fuel_gallons + " gal in the tank",
+      popup: "Start · " + data.vehicle.start_fuel_gallons + " gal in the tank"
+    });
     data.fuel_stops.forEach(function (stop) {
       var s = stop.station;
-      var detail = stop.gallons + " gal × $" + stop.price_per_gallon + " = " + money(stop.cost);
-      addStep("stop", stop.mile_marker, [s.lat, s.lng], pin("pin-stop", String(stop.sequence), 26),
-        String(stop.sequence), "#" + stop.sequence + " " + s.name + " — " + s.city + ", " + s.state,
-        "Mile " + miles(stop.mile_marker) + " · " + detail, detail).cost = stop.cost;
+      var purchase = stop.gallons + " gal × $" + stop.price_per_gallon;
+      addStep({
+        kind: "stop", badge: String(stop.sequence), mile: stop.mile_marker, cost: stop.cost,
+        label: "Fuel stop " + stop.sequence + " · mile " + miles(stop.mile_marker),
+        latlng: [s.lat, s.lng], name: s.name, amount: money(stop.cost),
+        detail: s.city + ", " + s.state + " · " + purchase,
+        popup: s.city + ", " + s.state + " · " + purchase + " = " + money(stop.cost)
+      });
     });
-    addStep("finish", total, [data.finish.lat, data.finish.lng], pin("pin-finish", "B", 28), "B",
-      data.finish.label, "Mile " + miles(total) + " · total fuel cost " + money(data.summary.total_fuel_cost),
-      "Finish · " + miles(total) + " miles");
+    addStep({
+      kind: "finish", badge: "B", label: "Destination · mile " + miles(total), mile: total,
+      latlng: [data.finish.lat, data.finish.lng], name: data.finish.label,
+      detail: "Total fuel cost", amount: money(data.summary.total_fuel_cost),
+      popup: "Destination · " + miles(total) + " miles"
+    });
 
-    var finalStatus = miles(total) + " miles · " + data.summary.stops + " fuel stops · total fuel cost " +
-      money(data.summary.total_fuel_cost);
-    var truck = L.marker(path[0], {
-      icon: L.divIcon({ className: "truck", html: "🚚", iconSize: [28, 28] }),
+    var finalStatus = "Route complete · " + miles(total) + " mi · " + money(data.summary.total_fuel_cost) + " fuel";
+    var vehicle = L.marker(path[0], {
+      icon: L.divIcon({ className: "vehicle", iconSize: [18, 18] }),
       keyboard: false, interactive: false, zIndexOffset: 2000
     });
     var frame = null;
@@ -156,18 +195,21 @@
         var icon = step.marker.getElement();
         if (step.kind === "stop" && icon) { icon.classList.toggle("is-reached", index <= upTo); }
       });
+      if (active) { active.item.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" }); }
     }
 
     function driveTo(mile) {
       var at = pointAt(mile);
       driven.setLatLngs(path.slice(0, at.index + 1).concat([at.point]));
-      truck.setLatLng(at.point);
+      vehicle.setLatLng(at.point);
+      progress.style.width = (mile / total * 100).toFixed(2) + "%";
     }
 
     function complete() {
       if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
+      driveTo(total);
       driven.setLatLngs(path);
-      truck.remove();
+      vehicle.remove();
       mark(steps.length - 1, null);
       status.textContent = finalStatus;
       replay.hidden = false;
@@ -176,7 +218,7 @@
     function focusStep(step) {
       complete();
       mark(steps.length - 1, step);
-      document.getElementById("map").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+      document.getElementById("map").scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
       map.flyTo(step.marker.getLatLng(), Math.max(map.getZoom(), 9), { duration: reduceMotion ? 0 : 0.8 });
       step.marker.openPopup();
     }
@@ -184,8 +226,8 @@
     function play() {
       if (frame !== null) { cancelAnimationFrame(frame); }
       map.closePopup();
-      map.fitBounds(L.latLngBounds(path), { padding: [30, 30], animate: !reduceMotion });
-      truck.setLatLng(path[0]).addTo(map);
+      map.fitBounds(bounds, { padding: [40, 40], animate: !reduceMotion });
+      vehicle.setLatLng(path[0]).addTo(map);
       replay.hidden = true;
       var mile = 0, last = null, pauseUntil = 0, next = 1, spent = 0;
       mark(0, steps[0]);
@@ -204,7 +246,7 @@
             next += 1;
           }
           driveTo(mile);
-          status.textContent = "Mile " + miles(mile) + " of " + miles(total) + " · " + money(spent) + " spent on fuel";
+          status.textContent = "Mile " + miles(mile) + " of " + miles(total) + " · " + money(spent) + " fuel";
         }
         if (mile >= total) {
           frame = null;

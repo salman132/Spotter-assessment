@@ -8,21 +8,40 @@
 <style>{{ style|safe }}</style>
 </head>
 <body>
-<header>
-  <strong>Fuel Route Planner</strong>
-  <form id="plan-form" method="get" action="/map/">
-    <input name="start" list="places" autocomplete="off" placeholder="Start, e.g. Chicago, IL" aria-label="Start">
-    <input name="finish" list="places" autocomplete="off" placeholder="Finish, e.g. Denver, CO" aria-label="Finish">
-    <datalist id="places"></datalist>
-    <button type="submit">Plan</button>
-  </form>
-  <div class="bar">
-    <p id="status" role="status"></p>
-    <button id="replay" type="button" hidden>▶ Replay</button>
+<header class="appbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 3h8a2 2 0 0 1 2 2v6h1a2 2 0 0 1 2 2v3a1 1 0 0 0 2 0V9.4l-2.7-2.7 1.4-1.4 3 3c.2.2.3.5.3.7V16a3 3 0 0 1-6 0v-3h-1v8H3V5a2 2 0 0 1 2-2Zm0 2v5h8V5H5Z"/></svg>
+    <span>Fuel Route Planner</span>
   </div>
+  <form id="plan-form" method="get" action="/map/">
+    <label class="field"><span>From</span><input name="start" list="places" autocomplete="off" placeholder="Chicago, IL or 41.88,-87.63" aria-label="Start" required></label>
+    <label class="field"><span>To</span><input name="finish" list="places" autocomplete="off" placeholder="Denver, CO" aria-label="Finish" required></label>
+    <datalist id="places"></datalist>
+    <button type="submit" class="primary">Plan route</button>
+  </form>
 </header>
-<div id="map"></div>
-<main><ol id="steps" class="stepper" aria-label="Journey"></ol></main>
+<div class="workspace">
+  <aside class="panel" aria-label="Route plan">
+    <section id="summary" class="card summary" hidden>
+      <p class="eyebrow">Route</p>
+      <h1 id="route-title"></h1>
+      <dl id="kpis" class="kpis"></dl>
+      <p id="route-meta" class="meta"></p>
+    </section>
+    <section class="card playback">
+      <div class="playback-row">
+        <p id="status" role="status"></p>
+        <button id="replay" type="button" hidden>▶ Replay</button>
+      </div>
+      <div class="track" aria-hidden="true"><div id="progress" class="bar"></div></div>
+    </section>
+    <section class="card itinerary">
+      <h2>Itinerary</h2>
+      <ol id="steps" class="stepper" aria-label="Journey"></ol>
+    </section>
+  </aside>
+  <div id="map" role="region" aria-label="Route map"></div>
+</div>
 <script src="{{ leaflet_js }}" integrity="{{ leaflet_js_sri }}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>{{ script|safe }}</script>
 </body>
