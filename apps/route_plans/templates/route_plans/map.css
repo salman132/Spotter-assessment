@@ -46,6 +46,14 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .06em;
 .track { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .bar { width: 0; height: 100%; background: var(--brand); }
 
+.gauge { margin-top: 12px; }
+.gauge-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#fuel-level { color: var(--text); font-weight: 600; }
+.track.fuel { height: 8px; margin-top: 4px; border-radius: 4px; }
+.track.fuel .bar { width: 100%; background: var(--start); }
+.track.fuel.low .bar { background: var(--stop); }
+.step .leg { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.step .leg.ok::before { content: "✓ "; color: var(--start); font-weight: 700; }
 .stepper { list-style: none; margin: 0; padding: 0; }
 .step { position: relative; padding-left: 36px; }
 .step::before { content: ""; position: absolute; left: 11px; top: 26px; bottom: 0; width: 2px; background: var(--border); }
@@ -63,11 +71,11 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .06em;
 .step button:hover { background: var(--bg); }
 .step button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .step.is-active button { background: var(--brand-soft); border-color: #c7d7fe; }
-.step .kind, .step .name, .step .detail { grid-column: 1; }
+.step .kind, .step .name, .step .detail, .step .leg { grid-column: 1; }
 .step .kind { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .step .name { font-weight: 600; }
 .step .detail { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.step .amount { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.step .amount { grid-column: 2; grid-row: 1 / span 4; align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .pin { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(15,23,42,.45); color: #fff; font: 700 12px/1 system-ui, sans-serif; }
