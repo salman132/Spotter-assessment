@@ -66,3 +66,10 @@ def test_map_inputs_offer_station_town_suggestions(client: Client) -> None:
     assert '<datalist id="places">' in html
     assert html.count('list="places"') == 2
     assert "/api/v1/places/" in html
+
+
+def test_map_page_has_a_journey_stepper_and_replay_control(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert '<ol id="steps" class="stepper"' in html
+    assert '<button id="replay" type="button" hidden>' in html
+    assert "prefers-reduced-motion" in html
