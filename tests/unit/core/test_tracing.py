@@ -74,3 +74,13 @@ def test_system_check_reports_missing_request_record_handler() -> None:
     finally:
         logger.handlers, logger.propagate = saved, saved_propagate
     assert request_record_logger_check(None) == []
+
+
+def test_server_timing_sums_repeated_steps_in_first_seen_order() -> None:
+    timings = Timings()
+    timings.add("geocode", 200.0)
+    timings.add("db", 30.0)
+    timings.add("geocode", 150.5)
+    timings.add("db", 1.2)
+    assert timings.as_server_timing() == "geocode;dur=350.5, db;dur=31.2"
+    assert len(timings.as_trace()) == 4
