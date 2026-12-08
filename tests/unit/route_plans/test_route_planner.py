@@ -1,6 +1,6 @@
 import pytest
 
-from apps.route_plans.domain.dto import GeoPoint, Route, RoutePlanQuery
+from apps.route_plans.domain.dto import GeocodeResult, GeoPoint, Route, RoutePlanQuery
 from apps.route_plans.domain.errors import (
     NoFuelStationInRangeError,
     RouteNotFoundError,
@@ -16,6 +16,7 @@ from tests.unit.route_plans.fakes import (
     FakeRouting,
     FakeStations,
     FakeVersions,
+    RendezvousGeocoder,
     match,
     straight_route,
 )
@@ -106,3 +107,16 @@ def test_plan_keeps_every_candidate_for_the_map() -> None:
     assert [c.opis_id for c in plan.candidates] == [1, 2]
     assert len(plan.candidates) == plan.stations_considered
 
+
+def test_plan_geocodes_start_and_finish_concurrently() -> None:
+    geocoder = RendezvousGeocoder(
+        {
+            "start town, ne": GeocodeResult(START, "Start Town, NE, USA", "USA", "NE"),
+            "finish town, il": GeocodeResult(FINISH, "Finish Town, IL, USA", "USA", "IL"),
+        }
+    )
+    places = RoutePlanQuery("start town, ne", "finish town, il", 50.0, 10.0)
+    plan = planner(straight_route(30, START, FINISH), FakeStations(), geocoder=geocoder).plan(
+        places
+    )
+    assert (plan.start.point, plan.finish.point) == (START, FINISH)
