@@ -126,4 +126,5 @@ class RoutePlannerService:
             total_cost=round(sum(stop.cost for stop in stops), MONEY_DECIMALS),
             stations_considered=len(candidates),
             dataset_version=dataset_version,
+            candidates=tuple(candidates),
         )

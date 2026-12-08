@@ -94,3 +94,10 @@ def test_candidates_are_ordered_by_mile_then_price() -> None:
         query(start_fuel=0, corridor=250)
     )
     assert next(s.station.opis_id for s in plan.stops) == 1
+
+
+def test_plan_keeps_every_candidate_for_the_map() -> None:
+    stations = FakeStations([match(1, fraction=0.1, price=4.0), match(2, fraction=0.5, price=3.0)])
+    plan = planner(straight_route(600, START, FINISH), stations).plan(query())
+    assert [c.opis_id for c in plan.candidates] == [1, 2]
+    assert len(plan.candidates) == plan.stations_considered

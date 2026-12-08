@@ -107,3 +107,42 @@ def test_canonical_params_are_alphabetical_with_fixed_number_format() -> None:
         ("start", "chicago, il"),
         ("start_fuel_gallons", "50.00"),
     ]
+
+
+def test_map_geojson_lists_considered_stations_that_were_not_chosen() -> None:
+    from dataclasses import replace
+
+    plan = sample_plan()
+    chosen = plan.stops[0].station
+    other = replace(chosen, opis_id=21, name="LOVES #7", price=3.0049, mile_marker=120.04)
+    plan = replace(plan, candidates=(other, chosen))
+    wide = replace(QUERY, include_stations=True)
+    body = orjson.loads(RoutePlanRenderer().render(plan, wide))
+    features = body["data"]["map"]["geojson"]["features"]
+    stations = [f for f in features if f["properties"]["role"] == "station"]
+    assert [f["properties"] for f in stations] == [
+        {
+            "role": "station",
+            "name": "LOVES #7",
+            "city": "Joliet",
+            "state": "IL",
+            "price_per_gallon": 3.005,
+            "mile_marker": 120.0,
+        }
+    ]
+    assert stations[0]["geometry"]["coordinates"] == [-88.08173, 41.52503]
+
+    assert body["links"]["self"].endswith("&include=stations")
+    # The map page asks for stations itself, so its URL stays the plain route.
+    assert "include" not in body["data"]["map"]["view_url"]
+
+
+def test_stations_are_left_out_unless_asked_for() -> None:
+    from dataclasses import replace
+
+    plan = sample_plan()
+    plan = replace(plan, candidates=(replace(plan.stops[0].station, opis_id=21),))
+    body = orjson.loads(RoutePlanRenderer().render(plan, QUERY))
+    roles = [f["properties"]["role"] for f in body["data"]["map"]["geojson"]["features"]]
+    assert "station" not in roles
+    assert "include" not in body["links"]["self"]

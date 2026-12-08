@@ -37,6 +37,7 @@ def test_contract_is_openapi_3_1_with_the_route_plans_operation(openapi: dict[st
         "finish",
         "start_fuel_gallons",
         "corridor_miles",
+        "include",
         "cv",
     }
     assert {"200", "304", "406", "422", "429", "502", "503", "504"} <= set(operation["responses"])
