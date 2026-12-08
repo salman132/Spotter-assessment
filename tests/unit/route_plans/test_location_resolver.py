@@ -149,3 +149,10 @@ def test_pair_with_coordinates_geocodes_only_the_place_name() -> None:
     assert start.resolved_by == "coordinates"
     assert finish.point == DENVER
     assert geocoder.calls == ["denver, co"]
+
+
+def test_pair_reports_a_start_outside_the_usa_before_an_unknown_finish() -> None:
+    boundary = FakeBoundary(outside=[CHICAGO])
+    with pytest.raises(LocationOutsideUsaError) as caught:
+        resolver(FakeGeocoder(PAIR), boundary).resolve_pair("chicago, il", "zzqxwv")
+    assert caught.value.errors[0].field == "start"
