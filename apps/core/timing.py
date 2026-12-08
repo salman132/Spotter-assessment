@@ -22,8 +22,15 @@ class Timings:
     def add(self, step: str, ms: float, *, cache: str | None = None, status: str = "ok") -> None:
         self._steps.append(Step(step, round(ms, 1), cache, status))
 
+    def _totals(self) -> dict[str, float]:
+        """Milliseconds per step name, summed over repeats, in first-seen order."""
+        totals: dict[str, float] = {}
+        for s in self._steps:
+            totals[s.step] = round(totals.get(s.step, 0.0) + s.ms, 1)
+        return totals
+
     def as_server_timing(self) -> str:
-        return ", ".join(f"{s.step};dur={s.ms}" for s in self._steps)
+        return ", ".join(f"{step};dur={ms}" for step, ms in self._totals().items())
 
     def as_trace(self) -> list[dict[str, object]]:
         return [
@@ -32,10 +39,7 @@ class Timings:
         ]
 
     def as_record_fields(self) -> dict[str, float]:
-        totals: dict[str, float] = {}
-        for s in self._steps:
-            totals[f"{s.step}_ms"] = round(totals.get(f"{s.step}_ms", 0.0) + s.ms, 1)
-        return totals
+        return {f"{step}_ms": ms for step, ms in self._totals().items()}
 
 
 _timings: ContextVar[Timings | None] = ContextVar("timings", default=None)
