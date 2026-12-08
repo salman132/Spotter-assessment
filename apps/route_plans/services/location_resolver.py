@@ -111,21 +111,22 @@ class LocationResolver:
     def resolve_pair(self, start: str, finish: str) -> tuple[ResolvedLocation, ResolvedLocation]:
         """Resolve both ends, geocoding two place names concurrently (the provider calls are
         independent). Boundary checks stay on this thread: the database connection is
-        per-thread. A start error is reported before a finish error, as when sequential."""
+        per-thread. Any start error, including its boundary check, is reported before a finish
+        error, as when they were resolved one after the other."""
         if parse_coordinates(start) is not None or parse_coordinates(finish) is not None:
             return self.resolve(start, "start"), self.resolve(finish, "finish")
         with timed("geocode"):
             pending_start = self._executor.submit(copy_context().run, self._lookup, start, "start")
+            finish_outcome: ResolvedLocation | Exception
             try:
-                finish_location = self._lookup(finish, "finish")
-            except Exception:
-                pending_start.result()  # raises the start error first, if there is one
-                raise
+                finish_outcome = self._lookup(finish, "finish")
+            except Exception as exc:
+                finish_outcome = exc  # raised only once start is known to be valid
             start_location = pending_start.result()
-        return (
-            self._check_boundary(start_location, "start"),
-            self._check_boundary(finish_location, "finish"),
-        )
+        self._check_boundary(start_location, "start")
+        if isinstance(finish_outcome, Exception):
+            raise finish_outcome
+        return start_location, self._check_boundary(finish_outcome, "finish")
 
     def _lookup(self, query: str, field: LocationField) -> ResolvedLocation:
         point = parse_coordinates(query)
