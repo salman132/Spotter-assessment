@@ -5,7 +5,7 @@ import httpx
 import pytest
 import respx
 
-from apps.core.http import OutboundHostNotAllowedError, build_http_client
+from apps.core.http import KEEPALIVE_EXPIRY_S, OutboundHostNotAllowedError, build_http_client
 from apps.core.resilience import CircuitBreaker
 from apps.route_plans.domain.dto import GeoPoint
 from apps.route_plans.domain.errors import (
@@ -159,6 +159,14 @@ def test_disallowed_host_is_rejected() -> None:
     client = build_http_client(allowed_hosts={"api.heigit.org"})
     with pytest.raises(OutboundHostNotAllowedError):
         client.get("https://example.com/")
+
+
+def test_idle_provider_connections_are_kept_alive_for_reuse() -> None:
+    # httpx closes idle connections after 5 s by default, so most cold requests paid a new
+    # TLS handshake (~400 ms) to the provider; it keeps idle connections open for 60 s.
+    client = build_http_client(allowed_hosts={"api.heigit.org"})
+    pool = client._transport._pool  # type: ignore[attr-defined]  # httpx exposes no public accessor
+    assert pool._keepalive_expiry == KEEPALIVE_EXPIRY_S == 50.0
 
 
 @respx.mock
