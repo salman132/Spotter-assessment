@@ -15,6 +15,10 @@ CONNECT_TIMEOUT_S = 2.0
 READ_TIMEOUT_S = 8.0
 WRITE_TIMEOUT_S = 2.0
 POOL_TIMEOUT_S = 1.0
+# The provider keeps idle connections open for 60 s; httpx's 5 s default made most cold
+# requests pay a new TLS handshake. Stay below the server's limit so a reused connection
+# is never one it has already closed.
+KEEPALIVE_EXPIRY_S = 50.0
 USER_AGENT = "route-planner/1.0"
 
 
@@ -38,7 +42,9 @@ def build_http_client(allowed_hosts: Iterable[str]) -> httpx.Client:
             write=WRITE_TIMEOUT_S,
             pool=POOL_TIMEOUT_S,
         ),
-        limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        limits=httpx.Limits(
+            max_connections=20, max_keepalive_connections=10, keepalive_expiry=KEEPALIVE_EXPIRY_S
+        ),
         headers={"User-Agent": USER_AGENT},
         event_hooks={"request": [check_host]},
     )
