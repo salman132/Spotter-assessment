@@ -76,6 +76,10 @@
     {
       "key": "etag",
       "value": ""
+    },
+    {
+      "key": "mapEtag",
+      "value": ""
     }
   ],
   "item": [
@@ -115,6 +119,7 @@
             "exec": [
               "pm.test('200 with the envelope', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.eql(true); });",
               "pm.test('caching headers', () => { ['ETag','Last-Modified','Cache-Control','X-Resource-Version','X-Cache','X-Request-ID'].forEach(h => pm.response.to.have.header(h)); });",
+              "pm.test('default body has no station features (include=stations is opt-in)', () => pm.expect(pm.response.json().data.map.geojson.features.filter(f => f.properties.role === 'station')).to.have.length(0));",
               "pm.collectionVariables.set('etag', pm.response.headers.get('ETag'));",
               "console.log('X-Cache', pm.response.headers.get('X-Cache'), 'Server-Timing', pm.response.headers.get('Server-Timing'));"
             ]
@@ -295,7 +300,54 @@
       ]
     },
     {
-      "name": "6. Validation error (missing start)",
+      "name": "6. Include the other stations (for a map)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903&include=stations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            },
+            {
+              "key": "include",
+              "value": "stations"
+            }
+          ]
+        },
+        "description": "Opt-in: adds a `station` GeoJSON feature for every other station considered, so a map can show the alternatives. It roughly doubles the body, so only the map page asks for it; the default response is unchanged. Separate cache entry and ETag."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with station features', () => { pm.response.to.have.status(200); const st = pm.response.json().data.map.geojson.features.filter(f => f.properties.role === 'station'); pm.expect(st.length).to.be.above(0); st.forEach(f => pm.expect(f.properties).to.include.all.keys('name','city','state','price_per_gallon','mile_marker')); });",
+              "pm.test('chosen stops are not repeated as stations', () => { const d = pm.response.json().data; const chosen = new Set(d.fuel_stops.map(s => s.station.name + '|' + s.station.city)); d.map.geojson.features.filter(f => f.properties.role === 'station').forEach(f => pm.expect(chosen.has(f.properties.name + '|' + f.properties.city)).to.eql(false)); });",
+              "pm.test('self link keeps include; map link does not', () => { const b = pm.response.json(); pm.expect(b.links.self).to.include('include=stations'); pm.expect(b.data.map.view_url).to.not.include('include'); });",
+              "pm.test('served from cache within 200 ms when warm', () => { if (pm.response.headers.get('X-Cache') === 'HIT') { pm.expect(pm.response.responseTime).to.be.below(200); } });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Validation error (missing start)",
       "request": {
         "method": "GET",
         "header": [],
@@ -331,7 +383,7 @@
       ]
     },
     {
-      "name": "7. Unknown parameter",
+      "name": "8. Unknown parameter",
       "request": {
         "method": "GET",
         "header": [],
@@ -375,7 +427,51 @@
       ]
     },
     {
-      "name": "8. Outside the USA (Toronto)",
+      "name": "9. Invalid include value",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/route-plans/?start=41.8781,-87.6298&finish=39.7392,-104.9903&include=everything",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "route-plans"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "41.8781,-87.6298"
+            },
+            {
+              "key": "finish",
+              "value": "39.7392,-104.9903"
+            },
+            {
+              "key": "include",
+              "value": "everything"
+            }
+          ]
+        },
+        "description": "`include` accepts only `stations`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 on include', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().errors[0].field).to.eql('include'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Outside the USA (Toronto)",
       "request": {
         "method": "GET",
         "header": [],
@@ -415,7 +511,7 @@
       ]
     },
     {
-      "name": "9. Unknown place",
+      "name": "11. Unknown place",
       "request": {
         "method": "GET",
         "header": [],
@@ -455,7 +551,7 @@
       ]
     },
     {
-      "name": "10. Debug trace (development only)",
+      "name": "12. Debug trace (development only)",
       "request": {
         "method": "GET",
         "header": [
@@ -489,7 +585,80 @@
       }
     },
     {
-      "name": "11. Readiness",
+      "name": "13. Map page (always revalidated)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/map/?start=Chicago, IL&finish=Denver, CO",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "map"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        },
+        "description": "The human-facing map. `Cache-Control: no-cache` with an ETag: browsers check on every load (a cheap 304 when unchanged), so a new release shows at once."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 HTML, no-cache with an ETag', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-cache'); pm.response.to.have.header('ETag'); });",
+              "pm.test('page CSP allows its own inline script by hash', () => pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"script-src https://cdnjs.cloudflare.com 'sha256-\"));",
+              "pm.collectionVariables.set('mapEtag', pm.response.headers.get('ETag'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Map page revalidation (304)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "If-None-Match",
+            "value": "{{mapEtag}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/map/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "map"
+          ]
+        },
+        "description": "Send after the map page request. An unchanged page is a 304, and it carries the page's own CSP: browsers store a 304's headers over the cached copy's."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('304 keeps the page policy', () => { pm.response.to.have.status(304); pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include('script-src'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('strict-origin-when-cross-origin'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Readiness",
       "request": {
         "method": "GET",
         "header": [],
@@ -517,7 +686,7 @@
       ]
     },
     {
-      "name": "12. OpenAPI contract",
+      "name": "16. OpenAPI contract",
       "request": {
         "method": "GET",
         "header": [],

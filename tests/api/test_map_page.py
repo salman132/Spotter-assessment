@@ -17,7 +17,7 @@ def test_map_page_returns_html_with_its_own_csp(client: Client) -> None:
     assert "https://tile.openstreetmap.org" in csp
     assert "connect-src 'self'" in csp
     assert "unsafe-inline" not in csp
-    assert response["Cache-Control"] == "public, max-age=300, must-revalidate"
+    assert response["Cache-Control"] == "no-cache"
 
 
 def test_inline_script_hash_in_csp_matches_the_page(client: Client) -> None:
@@ -92,3 +92,41 @@ def test_map_page_styles_leg_distance_labels_and_structured_popups(client: Clien
     html = client.get("/map/").content.decode()
     assert ".leg-label" in html
     assert ".pop-next" in html
+
+
+def test_map_page_revalidates_with_an_etag_so_updates_show_at_once(client: Client) -> None:
+    first = client.get("/map/", {"start": "chicago, il", "finish": "denver, co"})
+    etag = first["ETag"]
+    assert etag
+    # Same page for any query (values are never echoed), so one validator fits all.
+    assert client.get("/map/")["ETag"] == etag
+    again = client.get("/map/", HTTP_IF_NONE_MATCH=etag)
+    assert again.status_code == 304
+    assert again.content == b""
+    # Browsers store a 304's headers over the cached copy's: the page's own policy must
+    # come back too, or the API default (default-src 'none') would block the page.
+    assert again["Content-Security-Policy"] == first["Content-Security-Policy"]
+    assert again["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_map_form_exposes_the_api_trip_options(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert 'name="start_fuel_gallons" type="range" min="0" max="50"' in html
+    assert '<select name="corridor_miles"' in html
+    assert '<option value="10" selected>' in html
+    assert 'id="swap"' in html
+
+
+def test_map_page_has_loading_error_and_print_states(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert 'id="loading"' in html
+    assert 'id="error" class="card error" role="alert" hidden' in html
+    assert 'id="print"' in html
+    assert "@media print" in html
+
+
+def test_map_page_draws_other_stations_and_navigation_links(client: Client) -> None:
+    html = client.get("/map/").content.decode()
+    assert 'role === "station"' in html
+    assert "L.control.layers" in html
+    assert "https://www.google.com/maps/dir/?api=1&destination=" in html

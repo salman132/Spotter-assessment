@@ -76,7 +76,10 @@ class SummarySchema(serializers.Serializer[Any]):
 
 class MapSchema(serializers.Serializer[Any]):
     geojson = serializers.JSONField(
-        help_text="GeoJSON FeatureCollection: route, start, finish, stops."
+        help_text=(
+            "GeoJSON FeatureCollection: route, start, finish and fuel_stop features; with "
+            "include=stations, also a station feature for every other station considered."
+        )
     )
     view_url = serializers.CharField()
 
@@ -308,6 +311,15 @@ ROUTE_PLAN_SCHEMA = extend_schema(
             "corridor_miles",
             {"type": "number", "minimum": 1, "maximum": 25, "default": 10},
             description="Maximum distance of a station from the route (miles).",
+        ),
+        OpenApiParameter(
+            "include",
+            {"type": "string", "enum": ["stations"]},
+            description=(
+                "Opt-in extras. `stations` adds a `station` GeoJSON feature for every other "
+                "station considered (name, city, state, price, mile marker) so a map can show "
+                "the alternatives; it roughly doubles the body, so leave it out otherwise."
+            ),
         ),
         OpenApiParameter(
             "cv",

@@ -63,6 +63,16 @@ paths:
         description: Same format as start.
         required: true
       - in: query
+        name: include
+        schema:
+          type: string
+          enum:
+          - stations
+        description: Opt-in extras. `stations` adds a `station` GeoJSON feature for
+          every other station considered (name, city, state, price, mile marker) so
+          a map can show the alternatives; it roughly doubles the body, so leave it
+          out otherwise.
+      - in: query
         name: start
         schema:
           type: string
@@ -629,7 +639,9 @@ components:
       type: object
       properties:
         geojson:
-          description: 'GeoJSON FeatureCollection: route, start, finish, stops.'
+          description: 'GeoJSON FeatureCollection: route, start, finish and fuel_stop
+            features; with include=stations, also a station feature for every other
+            station considered.'
         view_url:
           type: string
       required:

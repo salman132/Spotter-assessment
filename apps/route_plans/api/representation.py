@@ -6,7 +6,7 @@ The planner knows nothing about bytes or caching; the view knows nothing about s
 import contextlib
 import hashlib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final, Literal, Protocol
 from urllib.parse import urlencode
@@ -120,13 +120,17 @@ def _number(value: float) -> str:
 
 
 def canonical_params(query: RoutePlanQuery) -> list[tuple[str, str]]:
-    """Normalized parameters in alphabetical order (links, view URL and cache keys)."""
-    return [
+    """Normalized parameters (links and cache keys). `include` comes last and only when set,
+    so plain requests keep the keys, links and ETags they had before it existed."""
+    params = [
         ("corridor_miles", _number(query.corridor_miles)),
         ("finish", query.finish),
         ("start", query.start),
         ("start_fuel_gallons", _number(query.start_fuel_gallons)),
     ]
+    if query.include_stations:
+        params.append(("include", "stations"))
+    return params
 
 
 def request_key(query: RoutePlanQuery, dataset_version: int) -> str:
@@ -191,7 +195,7 @@ def _point(point: GeoPoint, properties: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _geojson(plan: RoutePlan) -> dict[str, object]:
+def _geojson(plan: RoutePlan, include_stations: bool) -> dict[str, object]:
     route_feature = {
         "type": "Feature",
         "geometry": {
@@ -214,6 +218,22 @@ def _geojson(plan: RoutePlan) -> dict[str, object]:
         )
         for stop in plan.stops
     ]
+    chosen = {stop.station.opis_id for stop in plan.stops}
+    stations = [
+        _point(
+            GeoPoint(candidate.latitude, candidate.longitude),
+            {
+                "role": "station",
+                "name": candidate.name,
+                "city": candidate.city,
+                "state": candidate.state,
+                "price_per_gallon": _r(candidate.price, 3),
+                "mile_marker": _r(candidate.mile_marker, 1),
+            },
+        )
+        for candidate in (plan.candidates if include_stations else ())
+        if candidate.opis_id not in chosen
+    ]
     return {
         "type": "FeatureCollection",
         "features": [
@@ -221,6 +241,7 @@ def _geojson(plan: RoutePlan) -> dict[str, object]:
             _point(plan.start.point, {"role": "start", "label": plan.start.label}),
             _point(plan.finish.point, {"role": "finish", "label": plan.finish.label}),
             *stops,
+            *stations,
         ],
     }
 
@@ -235,6 +256,8 @@ class RoutePlanRenderer:
         trace: Sequence[dict[str, object]] | None = None,
     ) -> bytes:
         query_string = urlencode(canonical_params(query))
+        # The map page requests stations itself, so its link is always the plain route.
+        view_query = urlencode(canonical_params(replace(query, include_stations=False)))
         average = plan.total_cost / plan.total_gallons if plan.total_gallons > 0 else None
         data: dict[str, object] = {
             "start": _location(plan.start),
@@ -259,7 +282,10 @@ class RoutePlanRenderer:
                 "stops": len(plan.stops),
                 "stations_considered": plan.stations_considered,
             },
-            "map": {"geojson": _geojson(plan), "view_url": f"{MAP_PATH}?{query_string}"},
+            "map": {
+                "geojson": _geojson(plan, query.include_stations),
+                "view_url": f"{MAP_PATH}?{view_query}",
+            },
         }
         meta: dict[str, object] = {
             "dataset_version": plan.dataset_version,

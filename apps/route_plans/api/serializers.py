@@ -55,6 +55,7 @@ class RoutePlanQuerySerializer(serializers.Serializer[RoutePlanQuery]):
         max_value=Decimal(25),
         default=Decimal(10),
     )
+    include = serializers.ChoiceField(choices=["stations"], required=False)
     cv = serializers.IntegerField(min_value=1, required=False)
 
     def to_internal_value(self, data: Mapping[str, Any]) -> Any:
@@ -81,4 +82,5 @@ class RoutePlanQuerySerializer(serializers.Serializer[RoutePlanQuery]):
             finish=data["finish"],
             start_fuel_gallons=float(data["start_fuel_gallons"]),
             corridor_miles=float(data["corridor_miles"]),
+            include_stations=data.get("include") == "stations",
         )

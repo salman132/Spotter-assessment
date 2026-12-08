@@ -41,7 +41,7 @@ docker compose up --build -d  # PostgreSQL+PostGIS, Redis, the API (migrates and
 ```
 
 - API: <http://localhost:8000/api/v1/route-plans/?start=Chicago,%20IL&finish=Denver,%20CO>
-- Map: <http://localhost:8000/map/?start=Chicago,%20IL&finish=Denver,%20CO> — summary panel, an animated A → B drive that pauses at each fuel stop, and a clickable itinerary (respects reduced-motion)
+- Map: <http://localhost:8000/map/?start=Chicago,%20IL&finish=Denver,%20CO> — summary panel, an animated A → B drive that pauses at each fuel stop, and a clickable itinerary with Navigate links and Print (respects reduced-motion). Trip options (fuel at start, max distance off route), the other stations coloured by price, and layer toggles for labels and stations.
 - OpenAPI 3.1 contract: <http://localhost:8000/api/v1/schema/> (also [`docs/api/openapi.yaml`](docs/api/openapi.yaml))
 - Postman: import [`docs/postman/route-planner.postman_collection.json`](docs/postman/route-planner.postman_collection.json) — every response has a **Visualize** tab with status, cache result, server time and a per-phase breakdown from `Server-Timing`
 - Health: `/live`, `/ready`, `/health`; metrics at `/metrics`
@@ -69,6 +69,7 @@ repository, so it runs natively on both amd64 and arm64.
 | `finish` | yes | same as `start` | — |
 | `start_fuel_gallons` | no | fuel in the tank at departure, 0–50 | `50` (full) |
 | `corridor_miles` | no | how far from the route a station may be, 1–25 | `10` |
+| `include` | no | `stations`: also return every other station considered as `station` GeoJSON features (used by the map; roughly doubles the body) | — |
 | `cv` | no | positive integer cache-version hint; ignored | — |
 
 Unknown parameters (including cache-busters such as `_=` or `v=`) are rejected with `422`.

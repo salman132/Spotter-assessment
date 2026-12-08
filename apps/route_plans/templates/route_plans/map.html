@@ -15,13 +15,27 @@
   </div>
   <form id="plan-form" method="get" action="/map/">
     <label class="field"><span>From</span><input name="start" list="places" autocomplete="off" placeholder="Chicago, IL or 41.88,-87.63" aria-label="Start" required></label>
+    <button id="swap" type="button" class="swap" aria-label="Swap start and finish" title="Swap start and finish">⇄</button>
     <label class="field"><span>To</span><input name="finish" list="places" autocomplete="off" placeholder="Denver, CO" aria-label="Finish" required></label>
+    <label class="field option"><span>Fuel at start · <output id="start-fuel-out" for="start-fuel">full</output></span>
+      <input id="start-fuel" name="start_fuel_gallons" type="range" min="0" max="50" step="1" value="50" aria-label="Fuel in the tank at the start, in gallons"></label>
+    <label class="field option narrow" title="Straight-line distance from the route; driving to the station and back is longer"><span>Max distance off route</span>
+      <select name="corridor_miles" aria-label="How far from the route a station may be">
+        <option value="1">1 mi</option><option value="5">5 mi</option><option value="10" selected>10 mi</option>
+        <option value="15">15 mi</option><option value="20">20 mi</option><option value="25">25 mi</option>
+      </select></label>
     <datalist id="places"></datalist>
-    <button type="submit" class="primary">Plan route</button>
+    <button id="plan-button" type="submit" class="primary">Plan route</button>
   </form>
 </header>
 <div class="workspace">
   <aside class="panel" aria-label="Route plan">
+    <section id="error" class="card error" role="alert" hidden>
+      <p class="eyebrow">Couldn't plan this route</p>
+      <p id="error-message" class="error-message"></p>
+      <ul id="error-details" class="error-details"></ul>
+      <p id="error-hint" class="error-hint"></p>
+    </section>
     <section id="summary" class="card summary" hidden>
       <p class="eyebrow">Route</p>
       <h1 id="route-title"></h1>
@@ -34,17 +48,23 @@
         <button id="replay" type="button" hidden>▶ Replay</button>
       </div>
       <div class="track" aria-hidden="true"><div id="progress" class="bar"></div></div>
-      <div class="gauge">
+      <div id="gauge" class="gauge" hidden>
         <div class="gauge-row"><span>Fuel in tank</span><span id="fuel-level"></span></div>
         <div class="track fuel" aria-hidden="true"><div id="fuel-bar" class="bar"></div></div>
       </div>
     </section>
     <section class="card itinerary">
-      <h2>Itinerary</h2>
+      <div class="card-head">
+        <h2>Itinerary</h2>
+        <button id="print" type="button" class="ghost" hidden>Print</button>
+      </div>
       <ol id="steps" class="stepper" aria-label="Journey"></ol>
     </section>
   </aside>
-  <div id="map" role="region" aria-label="Route map"></div>
+  <div class="map-wrap">
+    <div id="map" role="region" aria-label="Route map"></div>
+    <div id="loading" class="loading" hidden><span class="spinner" aria-hidden="true"></span>Planning route…</div>
+  </div>
 </div>
 <script src="{{ leaflet_js }}" integrity="{{ leaflet_js_sri }}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>{{ script|safe }}</script>
