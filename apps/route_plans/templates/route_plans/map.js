@@ -208,17 +208,44 @@
     });
 
     // Popups and leg labels need the next step, so they are built once every step exists.
+    // Labels show miles only (km is in the popup) and are kept compact so they don't hide the map.
+    var legLabels = [];
     steps.forEach(function (step, index) {
       var next = steps[index + 1];
       step.marker.bindPopup(popupFor(step, next), { maxWidth: 320, minWidth: 240 });
       if (next) {
         var legMiles = next.mile - step.mile;
-        L.tooltip({ permanent: true, direction: "center", className: "leg-label", interactive: false })
-          .setLatLng(pointAt((step.mile + next.mile) / 2).point)
-          .setContent(miles(legMiles) + " mi · " + km(legMiles) + " km")
-          .addTo(map);
+        legLabels.push(
+          L.tooltip({ permanent: true, direction: "center", className: "leg-label", interactive: false })
+            .setLatLng(pointAt((step.mile + next.mile) / 2).point)
+            .setContent(miles(Math.round(legMiles)) + " mi")
+            .addTo(map)
+        );
       }
     });
+
+    // Hide any leg label that would cover a marker or another label; zooming in reveals them.
+    function declutterLegLabels() {
+      var taken = steps.map(function (step) {
+        var el = step.marker.getElement();
+        return el ? el.getBoundingClientRect() : null;
+      }).filter(Boolean);
+      function overlaps(a, b) {
+        var gap = 4;
+        return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+      }
+      legLabels.forEach(function (label) {
+        var el = label.getElement();
+        if (!el) { return; }
+        el.style.visibility = "";
+        var rect = el.getBoundingClientRect();
+        var clash = taken.some(function (other) { return overlaps(rect, other); });
+        el.style.visibility = clash ? "hidden" : "";
+        if (!clash) { taken.push(rect); }
+      });
+    }
+    map.on("zoomend moveend", declutterLegLabels);
+    declutterLegLabels();
 
     function popupFor(step, next) {
       var box = document.createElement("div");
