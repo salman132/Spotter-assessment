@@ -33,6 +33,8 @@ class RoutePlanQuery:
     finish: str
     start_fuel_gallons: float
     corridor_miles: float
+    # Opt-in: add every other station considered to the map GeoJSON (larger body).
+    include_stations: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,3 +121,5 @@ class RoutePlan:
     total_cost: float
     stations_considered: int
     dataset_version: int
+    # Every station within the corridor, chosen or not, ordered by mile marker (for the map).
+    candidates: tuple[StationCandidate, ...] = ()

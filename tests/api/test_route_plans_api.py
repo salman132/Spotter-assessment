@@ -122,3 +122,23 @@ def test_routing_timeout_returns_504(
 def test_missing_trailing_slash_redirects(client: Client, wiring: Wiring) -> None:
     response = client.get("/api/v1/route-plans", {"start": "a", "finish": "b"})
     assert response.status_code == 301
+
+
+def test_include_stations_is_opt_in_with_its_own_cache_entry(
+    client: Client, wiring: Wiring
+) -> None:
+    base = {"start": "chicago, il", "finish": "39.7392,-104.9903"}
+    plain = client.get(URL, base)
+    wide = client.get(URL, {**base, "include": "stations"})
+    assert wide.status_code == 200
+    assert wide["X-Cache"] == "MISS"
+    assert wide["ETag"] != plain["ETag"]
+    assert wide.json()["links"]["self"].endswith("&include=stations")
+    assert "include" not in plain.json()["links"]["self"]
+
+
+def test_include_rejects_unknown_values(client: Client, wiring: Wiring) -> None:
+    base = {"start": "chicago, il", "finish": "39.7392,-104.9903"}
+    response = client.get(URL, {**base, "include": "everything"})
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == "include"

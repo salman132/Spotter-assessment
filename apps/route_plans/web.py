@@ -7,6 +7,7 @@ from typing import Final
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.utils.cache import get_conditional_response
 
 from apps.core.views import allow_methods
 
@@ -59,5 +60,15 @@ def map_page(request: HttpRequest) -> HttpResponse:
     # OpenStreetMap tiles require a Referer from web pages (tile usage policy); send only the
     # origin. API responses keep no-referrer (01 §14).
     response["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response["Cache-Control"] = "public, max-age=300, must-revalidate"
-    return response
+    # Revalidate on every load: an unchanged page costs a 304, and a new release shows at once
+    # instead of after a cached copy expires. The page never echoes the query, so it is the
+    # same for every route and one ETag covers them all.
+    response["Cache-Control"] = "no-cache"
+    response["ETag"] = '"' + hashlib.sha256(response.content).hexdigest()[:32] + '"'
+    conditional = get_conditional_response(request, etag=response["ETag"], response=response)
+    if conditional is None or conditional is response:
+        return response
+    # A 304 must carry the page's own policy: browsers store its headers over the cached copy's.
+    for header in ("Content-Security-Policy", "Referrer-Policy"):
+        conditional[header] = response[header]
+    return conditional
