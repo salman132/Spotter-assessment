@@ -255,6 +255,7 @@ Measured on 2026-12-07 with `scripts/benchmark.py` against the Docker Compose st
 | Path | Budget (p95) | Measured p50 | Measured p95 |
 |---|---|---|---|
 | Cold request, one routing call (8 distinct trips) | ≤ 1.5 s ([EX-002](docs/standards/exceptions.md)) | 265 ms | 888 ms (first call, incl. connection setup) |
+| Cold request with two place names (18 trips, 2026-12-08) | ≤ 1.5 s | 916 ms | 1,402 ms ([ADR 0008](docs/adr/0008-cold-request-latency.md)) |
 | Cached response (`X-Cache: HIT`, 200 requests) | ≤ 50 ms | 2.5 ms | 3.3 ms |
 | `304 Not Modified` revalidation (200 requests) | ≤ 20 ms | 2.4 ms | 3.3 ms |
 | Spatial candidate query, San Francisco → New York | ≤ 50 ms | — | 46 ms execution ([ADR 0002](docs/adr/0002-spatial-candidate-query.md)) |
@@ -262,6 +263,9 @@ Measured on 2026-12-07 with `scripts/benchmark.py` against the Docker Compose st
 
 - In a cold request almost all the time is the routing call (217–801 ms in this run);
   `Server-Timing` shows the split, e.g. `routing;dur=801, db;dur=46, optimize;dur=0.3`.
+- Place names add geocoding: start and finish are looked up concurrently (~230 ms for both)
+  over connections kept alive for 50 s. Before that change the same kind of request took
+  1.0–1.65 s ([ADR 0008](docs/adr/0008-cold-request-latency.md)).
 - San Francisco → New York (2,907 miles, 14 fuel stops, $729.31) takes about 650 ms cold.
 - Reproduce: `docker compose up -d`, then
   `RATE_LIMIT_PER_MINUTE=100000 docker compose up -d web` (one host IP behind Docker port
