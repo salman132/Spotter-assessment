@@ -51,8 +51,7 @@ class RoutePlannerService:
 
     def plan(self, query: RoutePlanQuery) -> RoutePlan:
         dataset_version = self._versions.current().version
-        start = self._resolver.resolve(query.start, "start")
-        finish = self._resolver.resolve(query.finish, "finish")
+        start, finish = self._resolver.resolve_pair(query.start, query.finish)
         if haversine_miles(start.point, finish.point) < SAME_PLACE_MILES:
             raise SameStartAndFinishError
 
