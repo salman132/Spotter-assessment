@@ -1,8 +1,11 @@
 """In-memory implementations of the route-planning ports, for unit tests."""
 
+import threading
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
+from apps.core.context import current_request_id
 from apps.route_plans.domain.dto import (
     DatasetVersion,
     GeocodeResult,
@@ -21,6 +24,24 @@ class FakeGeocoder:
     def geocode(self, query: str) -> GeocodeResult | None:
         self.calls.append(query)
         return self.known.get(query)
+
+
+# The resolver geocodes start and finish on this pool, as the composition root's does.
+EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="test-geocode")
+
+
+class RendezvousGeocoder(FakeGeocoder):
+    """Answers only when both lookups are in flight at once, so a sequential caller fails."""
+
+    def __init__(self, known: dict[str, GeocodeResult]) -> None:
+        super().__init__(known)
+        self.both_in_flight = threading.Barrier(2, timeout=2)
+        self.request_ids: list[str] = []
+
+    def geocode(self, query: str) -> GeocodeResult | None:
+        self.request_ids.append(current_request_id())
+        self.both_in_flight.wait()
+        return super().geocode(query)
 
 
 class FakeBoundary:

@@ -1,5 +1,6 @@
 """Composition root: the only place adapters are wired to ports (02 §3)."""
 
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 
 from django.conf import settings
@@ -28,6 +29,9 @@ BREAKER_FAILURES = 5
 BREAKER_RESET_S = 30.0
 CACHE_BREAKER_FAILURES = 3
 CACHE_BREAKER_RESET_S = 15.0
+# Start and finish are geocoded concurrently; gunicorn serves at most WEB_THREADS requests
+# per process, each needing one extra worker for the duration of a geocode.
+GEOCODE_WORKERS = 8
 
 
 @cache
@@ -51,7 +55,9 @@ def build_representation_service() -> RoutePlanRepresentationService:
     versions = DatasetVersionStore(DatasetVersionRepository())
     planner = RoutePlannerService(
         resolver=LocationResolver(
-            CachingGeocodingProvider(geocoder, guard), PostgisBoundaryRepository()
+            CachingGeocodingProvider(geocoder, guard),
+            PostgisBoundaryRepository(),
+            ThreadPoolExecutor(max_workers=GEOCODE_WORKERS, thread_name_prefix="geocode"),
         ),
         routing=CachingRoutingProvider(routing, guard, flight),
         stations=PostgisFuelStationRepository(),

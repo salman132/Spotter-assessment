@@ -11,6 +11,7 @@ from apps.route_plans.domain.dto import GeocodeResult, GeoPoint
 from apps.route_plans.services.location_resolver import LocationResolver
 from apps.route_plans.services.route_planner import RoutePlannerService
 from tests.unit.route_plans.fakes import (
+    EXECUTOR,
     FakeBoundary,
     FakeGeocoder,
     FakeRouting,
@@ -38,7 +39,7 @@ class Wiring:
     def service(self) -> RoutePlanRepresentationService:
         versions = FakeVersions(3)
         planner = RoutePlannerService(
-            resolver=LocationResolver(self.geocoder, self.boundary),
+            resolver=LocationResolver(self.geocoder, self.boundary, EXECUTOR),
             routing=self.routing,
             stations=self.stations,
             versions=versions,

@@ -1,6 +1,8 @@
 """Turn a start/finish parameter into a point inside the USA (spec §4.3)."""
 
 import re
+from concurrent.futures import Executor
+from contextvars import copy_context
 from typing import Final
 
 from apps.core.timing import timed
@@ -92,34 +94,63 @@ def parse_coordinates(value: str) -> GeoPoint | None:
 
 
 class LocationResolver:
-    def __init__(self, geocoder: GeocodingProvider, boundary: BoundaryRepository) -> None:
+    def __init__(
+        self, geocoder: GeocodingProvider, boundary: BoundaryRepository, executor: Executor
+    ) -> None:
         self._geocoder = geocoder
         self._boundary = boundary
+        self._executor = executor
 
     def resolve(self, query: str, field: LocationField) -> ResolvedLocation:
+        if parse_coordinates(query) is not None:
+            return self._check_boundary(self._lookup(query, field), field)
+        with timed("geocode"):
+            location = self._lookup(query, field)
+        return self._check_boundary(location, field)
+
+    def resolve_pair(self, start: str, finish: str) -> tuple[ResolvedLocation, ResolvedLocation]:
+        """Resolve both ends, geocoding two place names concurrently (the provider calls are
+        independent). Boundary checks stay on this thread: the database connection is
+        per-thread. A start error is reported before a finish error, as when sequential."""
+        if parse_coordinates(start) is not None or parse_coordinates(finish) is not None:
+            return self.resolve(start, "start"), self.resolve(finish, "finish")
+        with timed("geocode"):
+            pending_start = self._executor.submit(copy_context().run, self._lookup, start, "start")
+            try:
+                finish_location = self._lookup(finish, "finish")
+            except Exception:
+                pending_start.result()  # raises the start error first, if there is one
+                raise
+            start_location = pending_start.result()
+        return (
+            self._check_boundary(start_location, "start"),
+            self._check_boundary(finish_location, "finish"),
+        )
+
+    def _lookup(self, query: str, field: LocationField) -> ResolvedLocation:
         point = parse_coordinates(query)
         if point is not None:
-            location = ResolvedLocation(
+            return ResolvedLocation(
                 query=query,
                 label=f"{point.lat:.{COORDINATE_DECIMALS}f},{point.lng:.{COORDINATE_DECIMALS}f}",
                 point=point,
                 resolved_by="coordinates",
             )
-        else:
-            region = typed_region(query)
-            # The geocoder only searches the USA, so "Toronto, ON" would quietly become
-            # Toronto, OH: reject a non-US region code before calling it.
-            if region is not None and region not in US_STATE_CODES:
-                raise LocationOutsideUsaError(field)
-            with timed("geocode"):
-                result = self._geocoder.geocode(query)
-            if result is None:
-                raise LocationNotFoundError(field)
-            if result.country_code != US_COUNTRY_CODE:
-                raise LocationOutsideUsaError(field)
-            if region is not None and result.region_code and result.region_code != region:
-                raise LocationNotFoundError(field)  # a same-named place in another state
-            location = ResolvedLocation(query, result.label, result.point, "geocoder")
+        region = typed_region(query)
+        # The geocoder only searches the USA, so "Toronto, ON" would quietly become
+        # Toronto, OH: reject a non-US region code before calling it.
+        if region is not None and region not in US_STATE_CODES:
+            raise LocationOutsideUsaError(field)
+        result = self._geocoder.geocode(query)
+        if result is None:
+            raise LocationNotFoundError(field)
+        if result.country_code != US_COUNTRY_CODE:
+            raise LocationOutsideUsaError(field)
+        if region is not None and result.region_code and result.region_code != region:
+            raise LocationNotFoundError(field)  # a same-named place in another state
+        return ResolvedLocation(query, result.label, result.point, "geocoder")
+
+    def _check_boundary(self, location: ResolvedLocation, field: LocationField) -> ResolvedLocation:
         with timed("db"):
             inside = self._boundary.covers(location.point)
         if not inside:

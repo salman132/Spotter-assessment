@@ -10,6 +10,7 @@ from apps.route_plans.domain.errors import (
 from apps.route_plans.services.location_resolver import LocationResolver
 from apps.route_plans.services.route_planner import RoutePlannerService
 from tests.unit.route_plans.fakes import (
+    EXECUTOR,
     FakeBoundary,
     FakeGeocoder,
     FakeRouting,
@@ -27,10 +28,13 @@ def query(start_fuel: float = 50.0, corridor: float = 10.0) -> RoutePlanQuery:
 
 
 def planner(
-    route: Route | None, stations: FakeStations, routing: FakeRouting | None = None
+    route: Route | None,
+    stations: FakeStations,
+    routing: FakeRouting | None = None,
+    geocoder: FakeGeocoder | None = None,
 ) -> RoutePlannerService:
     return RoutePlannerService(
-        resolver=LocationResolver(FakeGeocoder(), FakeBoundary()),
+        resolver=LocationResolver(geocoder or FakeGeocoder(), FakeBoundary(), EXECUTOR),
         routing=routing or FakeRouting(route),
         stations=stations,
         versions=FakeVersions(version=3),
@@ -101,3 +105,4 @@ def test_plan_keeps_every_candidate_for_the_map() -> None:
     plan = planner(straight_route(600, START, FINISH), stations).plan(query())
     assert [c.opis_id for c in plan.candidates] == [1, 2]
     assert len(plan.candidates) == plan.stations_considered
+
