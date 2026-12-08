@@ -17,7 +17,7 @@ from apps.route_plans.infrastructure.caching import (
 from apps.route_plans.services.location_resolver import LocationResolver
 from apps.route_plans.services.route_planner import RoutePlannerService
 from tests.api.wiring import URL, Wiring
-from tests.unit.route_plans.fakes import FakeVersions
+from tests.unit.route_plans.fakes import EXECUTOR, FakeVersions
 
 pytestmark = pytest.mark.integration
 
@@ -41,7 +41,7 @@ class CachedWiring(Wiring):
         if self.built is None:
             planner = RoutePlannerService(
                 resolver=LocationResolver(
-                    CachingGeocodingProvider(self.geocoder, self.guard), self.boundary
+                    CachingGeocodingProvider(self.geocoder, self.guard), self.boundary, EXECUTOR
                 ),
                 routing=CachingRoutingProvider(self.routing, self.guard, self.flight),
                 stations=self.stations,

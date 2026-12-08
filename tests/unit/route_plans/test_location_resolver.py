@@ -1,19 +1,15 @@
-import threading
-from concurrent.futures import ThreadPoolExecutor
-
 import pytest
 
-from apps.core.context import current_request_id, request_context
+from apps.core.context import request_context
 from apps.core.timing import current_timings
 from apps.core.tracing import new_trace_context
 from apps.route_plans.domain.dto import GeocodeResult, GeoPoint
 from apps.route_plans.domain.errors import LocationNotFoundError, LocationOutsideUsaError
 from apps.route_plans.services.location_resolver import LocationResolver
-from tests.unit.route_plans.fakes import FakeBoundary, FakeGeocoder
+from tests.unit.route_plans.fakes import EXECUTOR, FakeBoundary, FakeGeocoder, RendezvousGeocoder
 
 CHICAGO = GeoPoint(41.87897, -87.66063)
 DENVER = GeoPoint(39.73915, -104.9847)
-EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="test-geocode")
 
 
 def resolver(
@@ -105,20 +101,6 @@ def test_place_without_a_state_code_is_not_region_checked() -> None:
     springfield = GeocodeResult(GeoPoint(37.2, -93.29), "Springfield, MO, USA", "USA", "MO")
     location = resolver(FakeGeocoder({"springfield": springfield})).resolve("springfield", "start")
     assert location.label == "Springfield, MO, USA"
-
-
-class RendezvousGeocoder(FakeGeocoder):
-    """Answers only when both lookups are in flight at once, so a sequential caller fails."""
-
-    def __init__(self, known: dict[str, GeocodeResult]) -> None:
-        super().__init__(known)
-        self.both_in_flight = threading.Barrier(2, timeout=2)
-        self.request_ids: list[str] = []
-
-    def geocode(self, query: str) -> GeocodeResult | None:
-        self.request_ids.append(current_request_id())
-        self.both_in_flight.wait()
-        return super().geocode(query)
 
 
 PAIR = {
