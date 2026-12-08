@@ -9,3 +9,4 @@
 | [0005](0005-greedy-fuel-optimizer.md) | Greedy min-cost fuel optimizer | Accepted |
 | [0006](0006-get-etag-and-result-cache.md) | GET endpoint, body-hash ETag and result cache | Accepted |
 | [0007](0007-representation-service.md) | Representation service at the API boundary | Accepted |
+| [0008](0008-cold-request-latency.md) | Concurrent geocoding and long-lived provider connections | Accepted |
